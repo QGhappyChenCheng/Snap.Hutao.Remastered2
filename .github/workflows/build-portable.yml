@@ -26,6 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
+          trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
           $draft = gh api "repos/$env:REPO/releases/$env:RELEASE_ID" | ConvertFrom-Json
           if (!$draft.draft -or $draft.tag_name -ne "v2.1.0" -or $draft.target_commitish -ne "4492c1e4ef71a4345fb964d612605af73c1f4c93") { throw 'Draft mismatch' }
           $asset = $draft.assets | Where-Object name -eq $env:ZIP_NAME
@@ -35,6 +36,7 @@ jobs:
       - name: Build single-file launcher with complete application
         shell: pwsh
         run: |
+          trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
           $app = Join-Path $env:RUNNER_TEMP 'native'
           [IO.Compression.ZipFile]::ExtractToDirectory("$PWD/$env:ZIP_NAME", $app)
           ./scripts/Test-NativePublish.ps1 -PublishDirectory $app
@@ -46,6 +48,7 @@ jobs:
       - name: Verify Windows launch and portable profile
         shell: pwsh
         run: |
+          trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
           $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = "$env:RUNNER_TEMP/bundle"
           $wrapper = Start-Process -FilePath "$PWD/$env:EXE_NAME" -PassThru
           if (!$wrapper.WaitForExit(90000) -or $wrapper.ExitCode -ne 0) { throw 'Launcher failed' }
@@ -54,17 +57,27 @@ jobs:
           $root = $exe[0].Directory.FullName
           ./scripts/Test-NativePublish.ps1 -PublishDirectory $root
           $native = Join-Path $env:RUNNER_TEMP 'native'
+          $checked = 0
           foreach ($file in Get-ChildItem -LiteralPath $native -File -Recurse -Force) {
+            if ($file.Name -in 'Snap.Hutao.Plugin.Packaging.pdb', 'Snap.Hutao.Plugin.Projection.pdb') { continue }
+            $checked++
             $relative = [IO.Path]::GetRelativePath($native,$file.FullName)
             $actual = Join-Path $root $relative
             if ((Get-FileHash -LiteralPath $actual).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw "Bundle mismatch $relative" }
           }
+          if ($checked -ne 500) { throw "Expected 500 runtime files, found $checked" }
           for ($i = 0; $i -lt 45; $i++) {
             Start-Sleep 1
             $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe[0].FullName -and $_.MainWindowHandle -ne 0 -and $_.Responding })
             if ($windows.Count -gt 0 -and (Get-ChildItem Snap.Hutao.Data -Force | Measure-Object).Count -gt 0) { break }
           }
-          if ($i -eq 45) { throw 'No responsive application window with initialized profile' }
+          if ($i -eq 45) {
+            $procs = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue)
+            $files = @(Get-ChildItem Snap.Hutao.Data -Recurse -File).Count
+            $errors = Get-WinEvent -FilterHashtable @{LogName='Application';Level=2;StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | Where-Object Message -match 'Snap.Hutao.Remastered.exe'
+            foreach ($err in $errors) { Write-Output "::notice::$($err.Message.Replace([char]10,' ').Replace([char]13,' ').Substring(0,[Math]::Min(600,$err.Message.Length)))" }
+            throw "No responsive application window with initialized profile. Processes $($procs.Count), profile files $files"
+          }
           Start-Sleep 5
           $window = $windows[0]
           $window.Refresh()
@@ -77,6 +90,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
           $draft = gh api "repos/$env:REPO/releases/$env:RELEASE_ID" | ConvertFrom-Json
           if (!$draft.draft -or $draft.tag_name -ne "v2.1.0") { throw 'Draft mismatch' }
           @($env:EXE_NAME, $env:ZIP_NAME) | ForEach-Object {

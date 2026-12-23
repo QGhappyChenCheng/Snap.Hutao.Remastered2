@@ -15,7 +15,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="$(Payload)/**/*" Link="App/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <Content Exclude="$(Payload)/**/*.pdb" Include="$(Payload)/**/*" Link="App/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CheckPayload" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('$(Payload)/Snap.Hutao.Remastered.exe')" Text="Main executable missing" />
