@@ -1,14 +1,13 @@
-name: Build portable release 2.1.0
+name: Verify Release on Windows
 on:
   push:
     branches: [build/portable-2.1.0]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  package:
-    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered2'
+  tests:
     runs-on: windows-latest
-    timeout-minutes: 80
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -17,25 +16,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11'
-      - name: Build and verify unsigned Windows x64 Native AOT payload
+      - name: Run complete Release test suite
         shell: pwsh
         run: |
-          dotnet tool restore
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet cake publish_signpath.cake --publishAot=true --target=BuildAndZip
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $root = Join-Path $env:RUNNER_TEMP "portable"
-          Expand-Archive src/output/Snap.Hutao.Remastered-2.1.0.0-unsigned.zip $root
-          ./scripts/Test-NativePublish.ps1 -PublishDirectory $root
-          Copy-Item LICENSE "$root/LICENSE.txt"
-          [IO.Compression.ZipFile]::CreateFromDirectory($root, "$PWD/Snap.Hutao.Remastered-2.1.0-win-x64.zip")
-          Get-FileHash Snap.Hutao.Remastered-2.1.0-win-x64.zip | Format-List
-      - name: Attach payload to existing draft only
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $draft = gh api repos/QGhappyChenCheng/Snap.Hutao.Remastered2/releases/494561960 | ConvertFrom-Json
-          if (!$draft.draft -or $draft.tag_name -ne "v2.1.0" -or $draft.target_commitish -ne "4492c1e4ef71a4345fb964d612605af73c1f4c93") { throw "Draft mismatch" }
-          gh release upload v2.1.0 Snap.Hutao.Remastered-2.1.0-win-x64.zip
+          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test -c Release --logger 'trx;LogFileName=full.trx' --results-directory "$env:RUNNER_TEMP/results" -- RunConfiguration.TreatNoTestsAsError=true
+          $code = $LASTEXITCODE
+          [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/results/full.trx"
+          $counts = $report.TestRun.ResultSummary.Counters
+          Write-Output "::notice::Total=$($counts.total) Passed=$($counts.passed) Failed=$($counts.failed) Skipped=$($counts.notExecuted)"
+          $report.TestRun.Results.UnitTestResult | Where-Object outcome -ne Passed | ForEach-Object { Write-Output "::notice::$($_.outcome) $($_.testName)" }
+          if (!$counts.executed) { throw 'No tests executed' }
+          exit $code
 
