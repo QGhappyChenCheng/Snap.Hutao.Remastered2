@@ -1,0 +1,51 @@
+name: Verify Offline ContentDelivery (no third-party payload)
+on:
+  push:
+    branches: [build/offline-contentdelivery-2.1.0]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered2'
+    runs-on: windows-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11'
+      - name: Test existing and offline snapshot behavior
+        shell: pwsh
+        run: |
+          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test -c Release --logger 'trx;LogFileName=offline.trx' --results-directory "$env:RUNNER_TEMP/results" -- RunConfiguration.TreatNoTestsAsError=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build and verify Windows x64 source variant (no external payload)
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet cake publish_signpath.cake --publishAot=true --target=BuildAndZip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $root = Join-Path $env:RUNNER_TEMP 'offline-ready'
+          $zip = @(Get-ChildItem src/output -File -Filter '*-unsigned.zip')
+          if ($zip.Count -ne 1) { throw 'Expected one unsigned application ZIP' }
+          Expand-Archive $zip[0].FullName $root
+          ./scripts/Test-NativePublish.ps1 -PublishDirectory $root
+          Copy-Item LICENSE "$root/LICENSE.txt"
+          Copy-Item docs/offline-content-delivery.md "$root/OFFLINE-CONTENT-DELIVERY.md"
+          Copy-Item scripts/Prepare-OfflineContentDelivery.py $root
+          [IO.Compression.ZipFile]::CreateFromDirectory($root, "$PWD/Snap.Hutao.Remastered-2.1.0-offline-ready-win-x64.zip")
+          Get-FileHash Snap.Hutao.Remastered-2.1.0-offline-ready-win-x64.zip | Format-List
+      - uses: actions/upload-artifact@v7
+        with:
+          name: offline-ready-win-x64-NOT-complete-offline
+          path: Snap.Hutao.Remastered-2.1.0-offline-ready-win-x64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: offline-source-test-results
+          path: ${{ runner.temp }}/results/*.trx
+          if-no-files-found: warn

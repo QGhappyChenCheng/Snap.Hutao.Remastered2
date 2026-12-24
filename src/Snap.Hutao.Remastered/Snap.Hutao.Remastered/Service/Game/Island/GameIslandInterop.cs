@@ -9,6 +9,7 @@ using Snap.Hutao.Remastered.Core.Setting;
 using Snap.Hutao.Remastered.Factory.Process;
 using Snap.Hutao.Remastered.Service.Game.FileSystem;
 using Snap.Hutao.Remastered.Service.Game.Configuration;
+using Snap.Hutao.Remastered.Service.Game.ContentDelivery;
 using Snap.Hutao.Remastered.Service.Game.Launching.Context;
 using Snap.Hutao.Remastered.Service.Notification;
 using Snap.Hutao.Remastered.Service.Plugin;
@@ -56,7 +57,10 @@ public sealed class GameIslandInterop : IGameIslandInterop
             throw HutaoException.NotSupported(SH.ServiceGameIslandFileSystemGetGameVersionFailed);
         }
         string repoPath = Path.Combine(HutaoRuntime.GetDataRepositoryDirectory(), "Snap.ContentDelivery");
-        islandPath = Path.Combine(repoPath, $"Snap.Hutao.Remastered.UnlockerIsland_{gameVersion}.dll");
+        string islandName = OfflineContentDelivery.IslandFileName(gameVersion);
+        islandPath = OfflineContentDelivery.IsEnabled
+            ? OfflineContentDelivery.RequireFile(islandName)
+            : Path.Combine(repoPath, islandName);
         // All BeforeAsync handlers run before CreateProcess. Leave the later check
         // as well, in case the module is removed after this preflight.
         if (!File.Exists(islandPath))
@@ -113,6 +117,11 @@ public sealed class GameIslandInterop : IGameIslandInterop
                         throw HutaoException.InvalidOperation(SH.ServiceGameIslandTargetVersionFileNotExists);
                     }
 
+                    if (OfflineContentDelivery.IsEnabled)
+                    {
+                        // Recheck the package after preflight, before using its existing module.
+                        islandPath = OfflineContentDelivery.RequireFile(Path.GetFileName(islandPath));
+                    }
                     fullTrustProcess.LoadLibrary(FullTrustLoadLibraryRequest.Create("Island", islandPath));
                     // Preserve the existing v1 game-library extension point. The approved
                     // package determines the payload; no arbitrary PID/path ABI is exposed.

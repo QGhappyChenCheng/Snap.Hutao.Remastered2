@@ -5,6 +5,7 @@ using Snap.Hutao.Remastered.Core;
 using Snap.Hutao.Remastered.Core.Diagnostics;
 using Snap.Hutao.Remastered.Core.ExceptionService;
 using Snap.Hutao.Remastered.Service.Game.Launching.Context;
+using Snap.Hutao.Remastered.Service.Game.ContentDelivery;
 using Snap.Hutao.Remastered.Service.Git;
 using Snap.Hutao.Remastered.Win32.Foundation;
 
@@ -14,6 +15,14 @@ public sealed class LaunchExecutionGameProcessStartHandler : AbstractLaunchExecu
 {
     public override async ValueTask BeforeAsync(BeforeLaunchExecutionContext context)
     {
+        if (OfflineContentDelivery.IsEnabled)
+        {
+            // Normal game launch uses the existing ShellExecute path and needs no delivery helper.
+            if (context.LaunchOptions.IsIslandEnabled.Value)
+                _ = OfflineContentDelivery.RequireFile(OfflineContentDelivery.FullTrustFileName);
+            return;
+        }
+
         if (context.LaunchOptions.IsIslandEnabled.Value || !HutaoRuntime.IsProcessElevated)
         {
             (bool result, _) = await context.ServiceProvider

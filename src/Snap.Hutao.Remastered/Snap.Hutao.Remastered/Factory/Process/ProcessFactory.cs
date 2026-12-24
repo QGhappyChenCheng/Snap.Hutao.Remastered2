@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 using Snap.Hutao.Remastered.Core;
+using Snap.Hutao.Remastered.Service.Game.ContentDelivery;
 using Snap.Hutao.Remastered.Core.Diagnostics;
 using Snap.Hutao.Remastered.Core.LifeCycle.InterProcess.FullTrust;
 using Snap.Hutao.Remastered.Win32;
@@ -139,7 +140,9 @@ public sealed class ProcessFactory
     public static IProcess CreateUsingFullTrustSuspended(string arguments, string fileName, string workingDirectory)
     {
         string repoDirectory = HutaoRuntime.GetDataRepositoryDirectory();
-        string fullTrustFilePath = Path.Combine(repoDirectory, "Snap.ContentDelivery", "Snap.Hutao.Remastered.FullTrust.exe");
+        string fullTrustFilePath = OfflineContentDelivery.IsEnabled
+            ? OfflineContentDelivery.RequireFile(OfflineContentDelivery.FullTrustFileName)
+            : Path.Combine(repoDirectory, "Snap.ContentDelivery", OfflineContentDelivery.FullTrustFileName);
         StartUsingShellExecuteRunAs(fullTrustFilePath);
 
         FullTrustProcessStartInfoRequest request = new()
