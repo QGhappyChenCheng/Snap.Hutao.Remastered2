@@ -116,6 +116,8 @@ function Get-FrameRateControls($Handle) {
             $range = $pattern.Current
             Write-Host "::notice::Numeric setting $($box.Current.Name) min=$($range.Minimum) max=$($range.Maximum) value=$($range.Value)"
             [pscustomobject]@{ Lower = $range.Minimum; Upper = $range.Maximum; Target = $range.Value }
+        } elseif ($box.TryGetCurrentPattern([ValuePattern]::Pattern, [ref]$pattern)) {
+            Write-Host "::notice::Numeric setting $($box.Current.Name) available as value=$($pattern.Current.Value)"
         }
     }
 }
@@ -123,43 +125,99 @@ function Get-FrameRateControls($Handle) {
 # Activation opens the settings page. This non-numeric fixture UID cannot
 # match a game account, so the empty profile returns before starting any game.
 if (!$env:GITHUB_ACTIONS -or !$env:RUNNER_TEMP -or !(Test-Path "$root\Snap.Hutao.Data\marker.txt")) { throw 'Requires a hosted test worker' }
-$launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList @('--skip-update-check','hutao://launch?uid=ui-check-no-account') -PassThru -WorkingDirectory $root
-if (!$launcher.WaitForExit(60000) -or $launcher.ExitCode -ne 0) { throw 'Launcher failed' }
-for ($i = 0; $i -lt 60; $i++) {
+
+# On first run there is no selected path and the app intentionally shows
+# only the path picker. Let the released program create its own empty schema.
+$profile = Join-Path $root 'Snap.Hutao.Data'
+$db = Join-Path $profile 'Userdata.db'
+if (Test-Path $db) { throw 'Expected the new disposable profile to be empty' }
+$first = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
+if (!$first.WaitForExit(60000) -or $first.ExitCode) { throw 'First launch failed' }
+$boot = $null
+for ($i=0; $i -lt 60; $i++) {
     Start-Sleep 1
-    $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding -and $_.MainWindowTitle.Contains('0.2.5.261226') })
-    if ($windows.Count -gt 0) { break }
+    $boot = Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding } |
+        Select-Object -First 1
+    if ($boot -and (Test-Path $db)) { break }
 }
-if (!$windows.Count) { throw 'Cannot find the 0.2.5.261226 window' }
-$window = $windows[0]
-try {
-    Start-Sleep -Seconds 5
-    Write-Output "::notice::Updated application responsive with title $($window.MainWindowTitle)"
-    # Some hosted Windows workers do not expose WinUI peers on the service desktop.
-    $readings = @()
+if (!$boot -or !(Test-Path $db)) { throw 'Empty profile database not initialized' }
+Start-Sleep 4
+$null = $boot.CloseMainWindow()
+if (!$boot.WaitForExit(4000)) { $boot.Kill(); $null = $boot.WaitForExit(5000) }
+
+# Exercise display of fresh, high and in-range settings using a path string
+# only. No game executable or credentials are present on the hosted worker.
+$fixture = @'
+import json, os, sqlite3, sys
+from pathlib import Path
+root = Path(os.environ['RUNNER_TEMP']) / 'Hutao Update'
+profile = root / 'Snap.Hutao.Data'
+assert os.environ.get('GITHUB_ACTIONS') == 'true' and (profile / 'marker.txt').is_file()
+assert (profile / 'Userdata.db').is_file()
+game = root / 'EmptyFixture' / 'Unavailable.exe'
+game.parent.mkdir(exist_ok=True)
+assert not game.exists()
+mode = sys.argv[1]
+db = sqlite3.connect(profile / 'Userdata.db')
+with db:
+    assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 0
+    base = 'Snap::Hutao::Game::Path'
+    settings = {base: str(game), base + '::Entries': json.dumps([{'Path':str(game)}])}
+    if mode != 'fresh':
+        top, bg = {'high':(2000,300), 'saved':(144,30)}[mode]
+        key = 'Snap::Hutao::Game::Island::FrameRate'
+        settings[key] = str(top)
+        settings[key + '::Background::Target'] = str(bg)
+    db.executemany('INSERT INTO settings (Key, Value) VALUES (?, ?) ON CONFLICT(Key) DO UPDATE SET Value=excluded.Value', settings.items())
+db.close()
+'@
+
+foreach ($case in @('fresh','high','saved')) {
+    $fixture | python - $case
+    if ($LASTEXITCODE) { throw "Disposable profile setup failed for $case" }
+    Write-Host "::notice::Opening settings for the $case test case"
+    $launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList @('--skip-update-check','hutao://launch?uid=ui-check-no-account') -PassThru -WorkingDirectory $root
+    if (!$launcher.WaitForExit(60000) -or $launcher.ExitCode -ne 0) { throw 'Launcher failed' }
+    for ($i = 0; $i -lt 60; $i++) {
+        Start-Sleep 1
+        $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding -and $_.MainWindowTitle.Contains('0.2.5.261226') })
+        if ($windows.Count -gt 0) { break }
+    }
+    if (!$windows.Count) { throw 'Cannot find the 0.2.5.261226 window' }
+    $window = $windows[0]
     try {
-        foreach ($reading in (Get-FrameRateControls $window.MainWindowHandle)) {
-            if ($reading -is [string]) { Write-Output $reading } else { $readings += $reading }
+        Start-Sleep -Seconds 5
+        Write-Output "::notice::Updated application responsive with title $($window.MainWindowTitle)"
+        # Some hosted Windows workers do not expose WinUI peers on the service desktop.
+        $readings = @()
+        try {
+            foreach ($reading in (Get-FrameRateControls $window.MainWindowHandle)) {
+                if ($reading -is [string]) { Write-Output $reading } else { $readings += $reading }
+            }
+        } catch {
+            Write-Output "::notice::WinUI automation unavailable ($($_.Exception.GetType().Name) at line $($_.InvocationInfo.ScriptLineNumber))"
         }
-    } catch {
-        Write-Output "::notice::WinUI automation unavailable ($($_.Exception.GetType().Name) at line $($_.InvocationInfo.ScriptLineNumber))"
-    }
-    $fps = @($readings | Where-Object { $_.Lower -eq 10 -and $_.Upper -eq 240 })
-    if ($fps.Count -ge 2) {
-        $values = ($fps.Target | Sort-Object) -join ','
-        if ($values -ne '10,120') { throw "Unexpected target defaults $values" }
-        Write-Output '::notice::WinUI confirms the two 10-240 NumberBox ranges and target defaults 120 and 10'
-    } elseif ($readings.Count -ge 3) {
-        throw 'The accessible NumberBox controls have unexpected frame rate bounds'
-    } else {
-        Write-Output "::notice::Worker exposed $($readings.Count) NumberBox ranges, see packaged XAML checks for both limits"
-    }
-    $window.Refresh()
-    if ($window.HasExited -or !$window.Responding) { throw 'App stopped responding' }
-} finally {
-    if (!$window.HasExited) {
-        $null = $window.CloseMainWindow()
-        if (!$window.WaitForExit(8000)) { $window.Kill() }
+        $fps = @($readings | Where-Object { $_.Lower -eq 10 -and $_.Upper -eq 240 })
+        if ($fps.Count -ge 2) {
+            $values = ($fps.Target | Sort-Object) -join ','
+            $expected = @{fresh='10,120';high='240,240';saved='30,144'}[$case]
+            if ($values -ne $expected) { throw "Wrong $case targets $values, expected $expected" }
+            if ($case -eq 'fresh') { Write-Output '::notice::WinUI confirms the two 10-240 NumberBox ranges and target defaults 120 and 10' }
+            Write-Output "::notice::Verified $case targets $values on the installed WinUI page"
+        } elseif ($readings.Count -ge 3) {
+            throw 'The accessible NumberBox controls have unexpected frame rate bounds'
+        } else {
+            Write-Output "::notice::Worker exposed $($readings.Count) NumberBox ranges, see packaged XAML checks for both limits"
+            break
+        }
+        $window.Refresh()
+        if ($window.HasExited -or !$window.Responding) { throw 'App stopped responding' }
+    } finally {
+        if (!$window.HasExited) {
+            $null = $window.CloseMainWindow()
+            if (!$window.WaitForExit(4000)) { $window.Kill(); $null = $window.WaitForExit(5000) }
+        }
     }
 }
