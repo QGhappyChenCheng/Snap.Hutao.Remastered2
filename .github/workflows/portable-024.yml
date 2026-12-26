@@ -1,4 +1,4 @@
-name: Validate GPTRefrash live updater
+name: Validate GPTRefrash 0.2.4.261226 archive and live upgrade
 on:
   push:
     branches: [release/0.2.4.261226]
@@ -6,53 +6,18 @@ permissions:
   contents: read
 jobs:
   check:
+    if: github.repository_id == '1508607949'
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
-      - name: Test full and incremental selection using public latest release
-        shell: powershell
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ci
+      - name: Check both live package choices and upgrade the archived installation to Latest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
-          Write-Output "::notice::PowerShell $($PSVersionTable.PSVersion) Utility=$((Get-Command Get-FileHash).Source)"
-          $repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
-          $tag = 'v0.2.4.261226'
-          $prefix = "https://github.com/$repo/releases/download/$tag"
-          Invoke-WebRequest -UseBasicParsing "$prefix/Update-Portable.cmd" -OutFile Update-Portable.cmd
-          if ((Get-FileHash Update-Portable.cmd).Hash -ne '14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c') { throw 'Unexpected script hash' }
-          Set-Content -Encoding ascii portable-version.txt '0.1.3.261225'
-          foreach ($mode in @('Full','Update')) {
-            if ($mode -eq 'Update') {
-              New-Item -ItemType Directory -Force App/BundledMetadata/CHS,App/BundledImages | Out-Null
-              New-Item -ItemType File App/BundledMetadata/CHS/GenshinMetadata.hutaobin,App/BundledImages/manifest.json | Out-Null
-            }
-            $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-            $expected = "$prefix/Snap.Hutao.Remastered-0.2.4.261226-Portable-$mode-win-x64.zip"
-            if ($LASTEXITCODE -or !$result.Contains($expected)) { throw "Updater did not select $mode from latest. $result" }
-            Write-Output "::notice::Selected $expected"
-          }
-          New-Item -ItemType Directory Snap.Hutao.Data,App/OfflineContentDelivery | Out-Null
-          $markers = @("Snap.Hutao.Data/test.txt", "App/OfflineContentDelivery/test.txt", "App/BundledImages/manifest.json", "App/BundledMetadata/CHS/GenshinMetadata.hutaobin")
-          $test = [guid]::NewGuid().ToString()
-          foreach ($path in $markers) { Set-Content -Encoding ascii -LiteralPath $path -Value $test }
-          $install = cmd.exe /d /c "Update-Portable.cmd -NonInteractive -NoLaunch" | Out-String
-          $status = $LASTEXITCODE
-          Write-Output "::notice::status=$status size=$($install.Length) tmp=$(Test-Path _update_tmp) exe=$(Test-Path App/Snap.Hutao.Remastered.exe)"
-          $diag = (($install -split '[\r\n]+' | Where-Object { $_ -and $_ -notmatch '^\s*[#=]' } | Select-Object -Last 16) -join ' / ')
-          Write-Output "::notice::log $diag"
-          $listing = (Get-ChildItem -Path .,_update_tmp -Force -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ','
-          Write-Output "::notice::Files $listing"
-          if (Test-Path _update_tmp/stage) {
-            Write-Output "::notice::Stage $((Get-ChildItem _update_tmp/stage).Name -join ',')"
-          }
-          if ($status -or !(Test-Path App/Snap.Hutao.Remastered.exe) -or !(Test-Path Snap.Hutao.Portable.exe)) { throw 'Could not install incremental package' }
-          if ((Get-Content portable-version.txt -Raw).Trim() -ne '0.2.4.261226') { throw 'Version mismatch' }
-          foreach ($path in $markers) {
-            if ((Get-Content -LiteralPath $path -Raw).Trim() -ne $test) { throw "Data was not preserved at $path" }
-          }
-          if ((Get-FileHash App/Snap.Hutao.Remastered.exe).Hash -ne 'c9d9f366d07375cd71974158b47578e7c0b89cd77fda3bb82637782ead051789') { throw 'Updated program differs from verified release' }
-          Write-Output "::notice::Installed incremental package, verified application hash and all four markers"
-          $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-          if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Current version check failed' }
-          Write-Output '::notice::Current version recognized'
-
+          ./.github/ci/Test-ArchivedUpdater.ps1 -Version '0.2.4.261226' -ManifestHash '4d8abbcbf59dac974e8e3c3b3f0e8a1a3ea470afbcdf9c0cc97e584f7251da32'
