@@ -3,14 +3,14 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/LocalSyncFixture.ps1"
 trap { Write-Output "::error::$($_.Exception.Message -replace '[\r\n]+', ' ')"; exit 1 }
-$repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+$repo = $env:GITHUB_REPOSITORY
 $tag = 'v0.2.7.261226'
 $previous = '0.2.6.261226'
 $prefix = "https://github.com/$repo/releases/download/$tag"
 $previousPrefix = "https://github.com/$repo/releases/download/v$previous"
 $work = Join-Path $env:RUNNER_TEMP "Hutao $Mode"
 $full = Join-Path $env:RUNNER_TEMP 'Hutao Full'
-$scriptHash = '28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f'
+$scriptHash = 'f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a'
 $offlineImages = 'App/BundledImages/manifest.json'
 $offlineMetadata = 'App/BundledMetadata/CHS/GenshinMetadata.hutaobin'
 
@@ -37,10 +37,10 @@ if ($Mode -eq 'Full') {
     Get-ReleaseFile "$prefix/Update-Portable.cmd" 'Update-Portable.cmd' $scriptHash
 } else {
     # Use actual 0.2.6 binaries with the same offline resources, verified above.
-    Get-ReleaseFile "$previousPrefix/Snap.Hutao.Remastered-$previous-Portable-Update-win-x64.zip" 'previous.zip' '262b0309261fa437c12f10c1b0db925d9c606bf94456fc71d1f8bdeeea732566'
+    Get-ReleaseFile "$previousPrefix/Snap.Hutao.Remastered-$previous-Portable-Update-win-x64.zip" 'previous.zip' '1ab70bf86b10c7a48a71fcac2d13920a5e4b15b567f384655585f018835d34e0'
     7z.exe x -y previous.zip | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot extract previous version' }
-    Assert-FileHash 'Update-Portable.cmd' '28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f'
+    Assert-FileHash 'Update-Portable.cmd' 'f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a'
     Assert-FileHash 'App/Snap.Hutao.Remastered.exe' 'd82cca7f53d2c4e667d01987af16b493bfb505759189799838ff20931b8870f6'
     if ((Get-Content portable-version.txt -Raw).Trim() -ne $previous) { throw 'Wrong initial version' }
     foreach ($dir in 'BundledImages','BundledMetadata') {
@@ -57,12 +57,26 @@ if ($Mode -eq 'Full') {
     New-LocalSyncFixture $work
 }
 $checkedBefore = Test-Path 'App/.local-components-checked'
-$selection = cmd.exe /d /c 'Update-Portable.cmd -CheckOnly -NonInteractive' | Out-String
+# Replay the tag response only for these historical installation/UI tests.
+# The separate live test runs the unmodified, SHA-256 pinned updater against Latest.
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY_ID -ne '1508607949') {
+    throw 'Expected the hosted GPTRefrash workflow'
+}
+$snapshot = Get-Content -LiteralPath "$env:RUNNER_TEMP/archived-release.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($snapshot.tag_name -cne $tag -or $snapshot.html_url -cne "https://github.com/$repo/releases/tag/$tag") {
+    throw 'Wrong archived release'
+}
+$source = [IO.File]::ReadAllText((Resolve-Path 'Update-Portable.cmd').Path)
+$request = 'Invoke-RestMethod -Uri $ApiLatestUrl -Headers $headers -TimeoutSec 20 -MaximumRedirection 0'
+if (!$source.Contains($request)) { throw 'Missing updater API lookup' }
+$readTag = 'Get-Content -LiteralPath "$env:RUNNER_TEMP/archived-release.json" -Raw -Encoding UTF8 | ConvertFrom-Json'
+[IO.File]::WriteAllText("$work/Replay-Tag.cmd", $source.Replace($request, $readTag), [Text.UTF8Encoding]::new($false))
+$selection = cmd.exe /d /c 'Replay-Tag.cmd -CheckOnly -NonInteractive' | Out-String
 $expected = "$prefix/Snap.Hutao.Remastered-0.2.7.261226-Portable-$Mode-win-x64.zip"
 if ($LASTEXITCODE -or !$selection.Contains($expected)) { throw "Expected $Mode from $tag. $selection" }
 Write-Output "::notice::Selected $expected"
 if ((Test-Path 'App/.local-components-checked') -ne $checkedBefore) { throw 'A read-only update check must not migrate files' }
-$install = cmd.exe /d /c 'Update-Portable.cmd -NonInteractive -NoLaunch' | Out-String
+$install = cmd.exe /d /c 'Replay-Tag.cmd -NonInteractive -NoLaunch' | Out-String
 if ($LASTEXITCODE -or !(Test-Path 'App/Snap.Hutao.Remastered.exe')) {
     throw "Installation failed. $(($install -split '[\r\n]+' | Select-Object -Last 10) -join ' ')"
 }
@@ -79,7 +93,7 @@ if ($Mode -eq 'Full') {
 }
 if ((Get-Content portable-version.txt -Raw).Trim() -ne '0.2.7.261226') { throw 'Installed version mismatch' }
 Assert-FileHash 'App/Snap.Hutao.Remastered.exe' '87c2ca52162e66a54ca5d895567bb57a53dee1ae1fb471cc571ba937e813e424'
-Assert-FileHash 'Snap.Hutao.Portable.exe' '6634daa776aad6e0ff3c6d853bcd4bab2cd70e3e6746fdbaec4f8eb72dee7fcd'
+Assert-FileHash 'Snap.Hutao.Portable.exe' '35886838fd32c29d0ea4cdc8a56e76c5089c558cd34e438989511e9807b18bd1'
 Assert-FileHash 'Update-Portable.cmd' $scriptHash
 foreach ($binary in 'App/Snap.Hutao.Remastered.exe','Snap.Hutao.Portable.exe') {
     if ((Get-Item -LiteralPath $binary).VersionInfo.ProductVersion -ne '0.2.7.261226') { throw "Wrong product version for $binary" }
@@ -94,6 +108,7 @@ if ($Mode -eq 'Update') {
     }
     Write-Output '::notice::Confirmed user data, local directory, image and metadata markers after 0.2.6 upgrade'
 }
-$result = cmd.exe /d /c 'Update-Portable.cmd -CheckOnly -NonInteractive' | Out-String
-if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Current version check failed' }
-Write-Output "::notice::$Mode verified the application, launcher, script, standalone component, offline resources and current version"
+$result = cmd.exe /d /c 'Replay-Tag.cmd -CheckOnly -NonInteractive' | Out-String
+if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Archive version check failed' }
+Remove-Item -LiteralPath "$work/Replay-Tag.cmd"
+Write-Output "::notice::$Mode verified the application, launcher, script, standalone component, offline resources and archived version"
