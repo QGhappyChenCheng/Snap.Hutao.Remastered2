@@ -3,14 +3,18 @@ param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Pat
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message -replace '[\r\n]+',' ')"; exit 1 }
-$root = Join-Path $env:RUNNER_TEMP 'Hutao Launcher Test'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or !$env:RUNNER_TEMP) { throw 'Hosted runner required' }
+$root = Join-Path $env:RUNNER_TEMP "Hutao Launcher Test $Version"
+if (Test-Path $root) { throw 'Launcher test folder already exists' }
 $launcher = "$root\Snap.Hutao.Portable.exe"
 $scriptPath = "$root\Update-Portable.cmd"
 $marker = "$root\App\.local-components-checked"
 $signal = "$root\App\started.txt"
 $hasSync = [Version]$Version -ge [Version]'0.2.6.261226'
 New-Item -ItemType Directory -Path "$root\App" -Force | Out-Null
-Copy-Item "$Path\*" -Destination $root
+foreach ($file in 'Snap.Hutao.Portable.exe','portable-version.txt','Update-Portable.cmd') {
+    Copy-Item -LiteralPath (Join-Path $Path $file) -Destination $root
+}
 Set-Location $root
 $info = (Get-Item $launcher).VersionInfo
 if ($info.ProductVersion.Split('+')[0] -ne $Version -or $info.FileVersion -ne ($Version.Substring(0,5) + '.0')) {
@@ -18,7 +22,7 @@ if ($info.ProductVersion.Split('+')[0] -ne $Version -or $info.FileVersion -ne ($
 }
 $before = (Get-FileHash $scriptPath).Hash
 $output = cmd.exe /d /c 'Update-Portable.cmd -CheckOnly -NonInteractive -Force' | Out-String
-$url = 'https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/download/v0.2.8.261226/Snap.Hutao.Remastered-0.2.8.261226-Portable-Full-win-x64.zip'
+$url = 'https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/download/v0.2.9.261226/Snap.Hutao.Remastered-0.2.9.261226-Portable-Full-win-x64.zip'
 if ($LASTEXITCODE -or !$output.Contains($url) -or !$output.Contains($Version) -or (Test-Path $marker)) {
     throw "Wrong update choice for $Version. $output"
 }
@@ -65,7 +69,7 @@ function Invoke-Probe([bool]$CheckNetwork) {
         for ($i = 0; $i -lt 250 -and !$p.HasExited; $i++) {
             Start-Sleep -Milliseconds 100
             $p.Refresh()
-            if ([TestDialog]::Decline($p, ($CheckNetwork -and $Version -ne '0.2.8.261226'))) {
+            if ([TestDialog]::Decline($p, ($CheckNetwork -and $Version -ne '0.2.9.261226'))) {
                 $offered = $true
                 break
             }
@@ -90,6 +94,6 @@ if ((Get-FileHash $scriptPath).Hash -ne $before) { throw 'Did not restore the ex
 $null = Invoke-Probe $false
 if ((Test-Path $marker) -ne $hasSync) { throw 'Incorrect first-run sync behavior' }
 $offered = Invoke-Probe $true
-if (!$offered -and $Version -ne '0.2.8.261226') { $offered = Invoke-Probe $true }
-if (!$offered -and $Version -ne '0.2.8.261226') { throw 'No update offered for a previous version' }
+if (!$offered -and $Version -ne '0.2.9.261226') { $offered = Invoke-Probe $true }
+if (!$offered -and $Version -ne '0.2.9.261226') { throw 'No update offered for a previous version' }
 Write-Output "::notice::$Version checked the live Full URL, script pin, profile, launch arguments and update prompt (shown=$offered)"

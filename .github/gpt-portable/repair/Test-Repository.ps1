@@ -85,12 +85,12 @@ Test-Redirect
 Write-Output '::notice::Verified repository ID, renamed paths, relative redirects, loop limits, bad hosts and malformed releases'
 if ($Live) {
     $latest = Get-LatestReleaseInfo
-    Assert-Release $latest $latest.Source $RepoFull 'v0.2.8.261226'
+    Assert-Release $latest $latest.Source $RepoFull 'v0.2.9.261226'
     Write-Output "Live release check via $($latest.Source)"
     function Test-RealFallback {
         function Invoke-RestMethod { throw 'Simulated rate limit' }
         if ($PreviousName) { $WebLatestUrl = $WebLatestUrl.Replace('QGhappycc/', 'QGhappyChenCheng/') }
-        Assert-Release (Get-LatestReleaseInfo) 'redirect' $RepoFull 'v0.2.8.261226'
+        Assert-Release (Get-LatestReleaseInfo) 'redirect' $RepoFull 'v0.2.9.261226'
     }
     Test-RealFallback
     Write-Output '::notice::Live fallback resolved all three assets in the current repository'

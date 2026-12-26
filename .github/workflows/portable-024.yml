@@ -1,85 +1,47 @@
-name: Package 0.2.9.261226 for GPTRefrash
+name: Verify the 0.2.9.261226 startup release notes in Windows WebView2
 on:
   push:
     branches: [release/0.2.9.261226]
 permissions:
   contents: write
 jobs:
-  package:
+  check:
     if: github.repository_id == '1508607949' && github.ref == 'refs/heads/release/0.2.9.261226'
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     defaults:
       run:
-        shell: pwsh
         working-directory: .github/gpt-portable
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '11'
-      - name: Receive a short-lived source URL on the Windows runner
+          sparse-checkout: .github/gpt-portable
+      - name: Extract the complete, verified draft in an empty directory
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python build.py receive
-      - name: Prepare verified source snapshot
-        run: python build.py prepare
-      - name: Release tests and view model bindings
-        run: python build.py tests
-      - name: Verify updater integrity checks and data retention offline
-        run: ./Test-PortableUpdate.ps1
-      - name: Restore Cake
-        run: python build.py tools
-      - name: Publish Native AOT x64 application
-        run: python build.py native
-      - name: Check XAML and unpackaged runtime
-        run: python build.py validate
-      - name: Publish portable launcher
-        run: python build.py launcher_files
-      - name: Keep verified binary output available for packaging retries
-        uses: actions/upload-artifact@v7
-        with:
-          name: GPTRefrash-0.2.9.261226-native
-          path: .github/gpt-portable/package/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Package and verify both archives with pinned offline resources
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python build.py pack
-      - name: Test updater in Windows PowerShell 5.1
         run: |
-          Push-Location package
-          $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-          if ($LASTEXITCODE -or !$result.Contains('QGhappycc/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.9.261226')) { throw 'Current version or repository mismatch' }
-          Pop-Location
-      - name: Verify launcher, first-run component recovery and isolated profile
-        run: |
-          trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
-          . ./LocalSyncFixture.ps1
-          $root = (Resolve-Path package).Path
-          New-LocalSyncFixture $root
-          $p = Start-Process "$root/Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
-          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw 'Launcher failed' }
-          for ($i = 0; $i -lt 60; $i++) {
-            Start-Sleep 1
-            $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding })
-            if ($windows.Count -gt 0 -and (Test-Path "$root/Snap.Hutao.Data")) { break }
-          }
-          if ($i -eq 60) { throw 'No responsive application window with isolated profile' }
-          Start-Sleep 5
-          Confirm-LocalSyncFixture $root
-          Write-Output '::notice::First-run local recovery succeeded with inert fixtures and a pinned updater'
-          $window = $windows[0]
-          $window.Refresh()
-          if ($window.HasExited -or !$window.Responding -or $window.MainWindowHandle -eq 0) { throw 'Application did not stay responsive' }
-          if (!$window.MainWindowTitle.Contains('0.2.9.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
-          Write-Output "::notice::Window $($window.MainWindowTitle) responsive with isolated profile"
-          $null = $window.CloseMainWindow()
-          if (!$window.WaitForExit(8000)) { $window.Kill() }
-      - name: Attach four verified assets to the draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python build.py upload
+          $filename = 'Snap.Hutao.Remastered-0.2.9.261226-Portable-Full-win-x64.zip'
+          gh release download v0.2.9.261226 -R $env:GITHUB_REPOSITORY -p $filename -D $env:RUNNER_TEMP
+          $file = Join-Path $env:RUNNER_TEMP $filename
+          if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $file).Hash -ne '63f5a8bb1e09247c1097fc2b8085b55126a2335cba959c4b0d6f17f15dbcb530') { throw 'Unexpected draft archive' }
+          $work = Join-Path $env:RUNNER_TEMP 'Hutao Draft'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          7z.exe x -y "-o$work" $file | Out-Null
+          if ($LASTEXITCODE -or (Test-Path "$work/Snap.Hutao.Data")) { throw 'Invalid full archive' }
+          if ((Get-FileHash "$work/App/Snap.Hutao.Remastered.exe").Hash -ne '2df71cdcedf2571251510a0e323a15694c0800a42b7766178f49c432e977eb15') { throw 'Main app mismatch' }
+          if ((Get-FileHash "$work/Snap.Hutao.Portable.exe").Hash -ne '33f8ea8328b06d2ef883e392ee2a2c7583b1fe9070e7fa3c9bc895674c6ccaf2') { throw 'Launcher mismatch' }
+          if ((Get-FileHash "$work/Update-Portable.cmd").Hash -ne 'f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a') { throw 'Script mismatch' }
+          New-Item -ItemType Directory -Path "$work/Snap.Hutao.Data" | Out-Null
+          Set-Content -Encoding ascii -LiteralPath "$work/Snap.Hutao.Data/marker.txt" -Value 'disposable'
+          Write-Output '::notice::Verified draft archive and exact application, launcher and updater hashes'
+      - name: Inspect the packaged WinUI controls
+        shell: pwsh
+        run: python Check-PackagedUI.py "$env:RUNNER_TEMP/Hutao Draft/App/resources.pri"
+      - name: Verify release window navigation to the current public GitHub release
+        shell: powershell
+        run: ./Test-ReleaseWindow.ps1 -Mode Draft
+      - name: Check recovery links when this WebView cannot reach GitHub
+        shell: powershell
+        run: ./Test-ReleaseWindow.ps1 -Mode Draft -Offline
