@@ -24,6 +24,53 @@ public static class PortablePickerWindow {
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int max);
+    private delegate bool Enumerate(IntPtr window, IntPtr argument);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, Enumerate callback, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wp, string lp, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+    public static string Choose(IntPtr owner, uint pid, string file) {
+        var dlg = Find(owner,pid);
+        if (dlg == IntPtr.Zero || !IsWindowVisible(dlg)) return "";
+        var title = new StringBuilder(128);
+        GetWindowText(dlg,title,title.Capacity);
+        if (title.ToString() != "Select game executable" && title.ToString() != "选择游戏本体" &&
+            title.ToString() != "選擇遊戲主程式" && title.ToString() != "Open") {
+            return "Waiting for expected file dialog. Caption: " + title;
+        }
+        IntPtr filename = IntPtr.Zero;
+        IntPtr confirm = IntPtr.Zero;
+        var seen = new StringBuilder();
+        EnumChildWindows(dlg, delegate(IntPtr window, IntPtr ignored) {
+            if (!IsWindowVisible(window)) return true;
+            var cls = new StringBuilder(80);
+            GetClassName(window,cls,cls.Capacity);
+            int id = GetDlgCtrlID(window);
+            if (cls.ToString() == "Button" && id == 1) confirm = window;
+            if (cls.ToString() == "Edit" || cls.ToString() == "ComboBox" || cls.ToString() == "Button") {
+                seen.AppendFormat("{0}/{1}/{2} ",cls,id,GetDlgCtrlID(GetParent(window)));
+            }
+            if (cls.ToString() == "Edit") {
+                IntPtr candidate = window;
+                for (int i = 0; i < 5 && window != dlg && window != IntPtr.Zero; i++,window=GetParent(window)) {
+                    if (GetDlgCtrlID(window) == 1148 || GetDlgCtrlID(window) == 1152) {
+                        filename = candidate;
+                        break;
+                    }
+                }
+            }
+            return true;
+        }, IntPtr.Zero);
+        if (filename == IntPtr.Zero || confirm == IntPtr.Zero) return "Filename or confirmation not found in " + title + " " + seen;
+        IntPtr result;
+        if (SendMessageTimeout(filename,0x000c,IntPtr.Zero,file,2,3000,out result) == IntPtr.Zero || result == IntPtr.Zero)
+            return "Filename input not ready. " + seen;
+        if (!PostMessage(confirm,0x00f5,IntPtr.Zero,IntPtr.Zero)) throw new InvalidOperationException("Could not confirm the file selection");
+        return "ok";
+    }
     public static IntPtr Find(IntPtr owner, uint expectedId) {
         foreach (IntPtr handle in new [] { GetLastActivePopup(owner), GetWindow(owner, 6) }) {
             if (handle == IntPtr.Zero || handle == owner) continue;
@@ -182,48 +229,23 @@ function Choose-GamePath($Screen, $App) {
     # Dispatch from a separate runspace, because a modal file picker may block Invoke().
     $worker = [powershell]::Create()
     $null = $worker.AddScript('param($item) $item.Invoke()').AddArgument($invoke)
+    $owner = [IntPtr]$Screen.Current.NativeWindowHandle
+    $null = New-Item -ItemType Directory -Path (Split-Path -Parent $sample) -Force
+    [IO.File]::WriteAllBytes($sample,[byte[]]@())
     $pending = $worker.BeginInvoke()
     try {
-        $dialog = $null
-        $owner = [IntPtr]$Screen.Current.NativeWindowHandle
+        # UI Automation may wait on its own pending invocation while the dialog
+        # owns the window. Use only this process's standard Windows file picker.
+        $status = ''
         for ($n=0; $n -lt 35; $n++) {
-            $handle = [PortablePickerWindow]::Find($owner, $App.Id)
-            if ($handle -ne [IntPtr]::Zero) {
-                $dialog = [AutomationElement]::FromHandle($handle)
-                break
-            }
+            Start-Sleep -Milliseconds 500
+            $status = [PortablePickerWindow]::Choose($owner, $App.Id, $sample)
+            if ($status -eq 'ok') { break }
             if ($App.HasExited) { throw 'Portable app closed while opening file dialog' }
             if ($worker.HadErrors) { throw $worker.Streams.Error[0] }
-            Start-Sleep -Milliseconds 500
         }
-        if (!$dialog -or $dialog.Current.ProcessId -ne $App.Id) { throw 'File dialog did not open in the portable process' }
-        Start-Sleep 1
+        if ($status -ne 'ok') { throw "File dialog not ready. $status" }
         Write-Output "::notice::$Mode opened the native picker in the portable process"
-        $value = $null
-        $details = @()
-        foreach ($node in (Get-ScreenItems $dialog)) {
-            $id = $node.Current.AutomationId
-            $name = $node.Current.Name
-            if ($node.Current.ControlType -in [ControlType]::ComboBox,[ControlType]::Edit) {
-                $details += "$($node.Current.ClassName) $id $name"
-                if ($id -eq '1148' -or $name -match 'File name|文件名|檔案名稱') {
-                    $pattern = $null
-                    if ($node.TryGetCurrentPattern([ValuePattern]::Pattern, [ref]$pattern) -and !$pattern.Current.IsReadOnly) {
-                        $value = $pattern
-                        if ($node.Current.ControlType -eq [ControlType]::Edit) { break }
-                    }
-                }
-            }
-        }
-        if (!$value) { throw "No filename input on the native file picker. $($details -join ' / ')" }
-        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $sample) -Force
-        [IO.File]::WriteAllBytes($sample,[byte[]]@())
-        $value.SetValue($sample)
-        Start-Sleep -Milliseconds 400
-        if ($value.Current.Value -ne $sample) { throw 'Filename input did not take the test path' }
-        $ok = Find-ById $dialog '1'
-        if (!$ok -or !$ok.Current.IsEnabled) { throw 'Cannot confirm file selection' }
-        Invoke-Item $ok
         if (!$pending.AsyncWaitHandle.WaitOne(12000)) { throw 'File picker did not close' }
         $null = $worker.EndInvoke($pending)
         if ($worker.HadErrors) { throw $worker.Streams.Error[0] }
