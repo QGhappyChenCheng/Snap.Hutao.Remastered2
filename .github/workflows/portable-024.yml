@@ -34,10 +34,11 @@ jobs:
           $markers = @("Snap.Hutao.Data/test.txt", "App/OfflineContentDelivery/test.txt", "App/BundledImages/manifest.json", "App/BundledMetadata/CHS/GenshinMetadata.hutaobin")
           $test = [guid]::NewGuid().ToString()
           foreach ($path in $markers) { Set-Content -Encoding ascii -LiteralPath $path -Value $test }
-          $install = cmd.exe /c Update-Portable.cmd -NonInteractive -NoLaunch | Out-String
+          $install = cmd.exe /d /c "Update-Portable.cmd -NonInteractive -NoLaunch" 2>&1 | Out-String
           $status = $LASTEXITCODE
+          Write-Output "::notice::status=$status size=$($install.Length) tmp=$(Test-Path _update_tmp) exe=$(Test-Path App/Snap.Hutao.Remastered.exe)"
           foreach ($line in ($install -split [Environment]::NewLine | Where-Object { $_ } | Select-Object -Last 12)) {
-            Write-Output "::notice::$line"
+            Write-Output "::notice::$($line.Substring(0,[Math]::Min(220,$line.Length)))"
           }
           if ($status -or !(Test-Path App/Snap.Hutao.Remastered.exe) -or !(Test-Path Snap.Hutao.Portable.exe)) { throw 'Could not install incremental package' }
           if ((Get-Content portable-version.txt -Raw).Trim() -ne '0.2.4.261226') { throw 'Version mismatch' }
