@@ -19,7 +19,7 @@ def draft():
     return obj
 
 def announce(body):
-    subprocess.run(['gh','api',api,'--silent','-X','PATCH','--input','-'],input=json.dumps({'body':body}).encode(),check=True)
+    subprocess.run(['gh','api',api,'--silent','-X','PATCH','--input','-'],input=json.dumps({'body':body,'tag_name':tag,'draft':True}).encode(),check=True)
 
 def receive():
     assert not draft()['assets']
