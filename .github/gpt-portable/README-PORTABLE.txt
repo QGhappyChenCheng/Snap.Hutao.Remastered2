@@ -1,8 +1,12 @@
-Snap Hutao Remastered GPTRefrash 0.2.7.261226
+Snap Hutao Remastered GPTRefrash 0.2.8.261226
 Windows x64 便携版
 
 首次使用
 将完整包解压到有写入权限的独立目录，从根目录启动 Snap.Hutao.Portable.exe。
+启动时默认请求 Windows 管理员权限。请核对文件来源，再在用户账户控制提示中选择“是”。
+若选择“否”，本次以普通权限打开，部分受保护目录可能无法访问。已具有管理员权限时不会重复请求。
+进入「启动游戏 → 游戏路径」，选中国服 YuanShen.exe 或国际服 GenshinImpact.exe。请不要选择启动器。
+可在设置中关闭「启动时自动以管理员权限重启」。升级沿用原有的开关值。此设置不会开启开机自启动。
 个人数据位于 Snap.Hutao.Data。升级、迁移或回退前请退出程序并备份此目录。
 如从 GPT 归档版 0.2.0 迁移，请使用新目录和完整包，保留原目录作为备份。
 

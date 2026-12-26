@@ -188,6 +188,7 @@
                     <cwc:SettingsCard
                         ActionIcon="{shuxm:FontIcon Glyph=&#xE76C;}"
                         ActionIconToolTip="{shuxm:ResourceString Name=ViewPageSettingSetGamePathAction}"
+                        AutomationProperties.AutomationId="GamePathPicker"
                         Command="{x:Bind DataContext.PickGamePathCommand, Mode=OneWay}"
                         Header="{shuxm:ResourceString Name=ViewPageSettingSetGamePathHeader}"
                         HeaderIcon="{shuxm:FontIcon Glyph=&#xE7FC;}"

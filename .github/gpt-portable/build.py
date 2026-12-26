@@ -1,8 +1,8 @@
 import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
-tag = 'v0.2.7.261226'
-api = 'repos/' + repo + '/releases/498164452'
+tag = 'v0.2.8.261226'
+api = 'repos/' + repo + '/releases/498252442'
 old = b'Snap.Hutao.Remastered-Archive'
 new = b'Snap.Hutao.Remastered-GPTRefrash'
 cmd = 'Update-Portable.cmd'
@@ -13,7 +13,7 @@ def sha(p):
 
 def draft():
     obj=json.loads(subprocess.check_output(['gh','api',api]))
-    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='002127f4a1524394ca1489b91e873533752dba81'
+    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='09a713eff532f47af0b27d03682f3aac2544c309'
     return obj
 
 def announce(body):
@@ -34,7 +34,7 @@ def receive():
             return
     raise TimeoutError('Waiting for release files')
 
-version = '0.2.7.261226'
+version = '0.2.8.261226'
 prev = '0.1.3.261225'
 base = 'Snap.Hutao.Remastered-{}-Portable-{}-win-x64.zip'
 source = Path(os.environ.get('RUNNER_TEMP', '.')) / 'gpt-src'
@@ -46,6 +46,41 @@ def replace(path, a, b):
     if data.count(a) != 1:
         raise ValueError(path.name)
     path.write_bytes(data.replace(a, b))
+
+def apply_startup(app):
+    # Overlay only the public startup code on the pinned application. Keep
+    # the snapshot's extra settings page features and existing game controls.
+    from fps_settings import edit
+    public = Path(__file__).resolve().parents[2] / 'src/Snap.Hutao.Remastered/Snap.Hutao.Remastered'
+    tests = app.with_name(app.name + '.Test')
+    public_tests = public.with_name(public.name + '.Test')
+    files = ['Core/PortableProfile.cs', 'Core/AppDataPaths.cs', 'Service/AppOptions.cs',
+             'Core/LifeCycle/Startup/AdministratorRestart.cs', 'Core/LifeCycle/Startup/AdministratorRestart.Preference.cs']
+    for item in files:
+        shutil.copyfile(public / item, app / item)
+    vm = 'ViewModel/Setting/SettingViewModel.cs'
+    edit(app / vm, [
+        ('using Snap.Hutao.Remastered.Core.Logging;', 'using Snap.Hutao.Remastered.Core.LifeCycle.Startup;\nusing Snap.Hutao.Remastered.Core.Logging;'),
+        ('AppOptions?.AutoRestartAsAdmin?.Value ?? false', 'AppOptions?.AutoRestartAsAdmin?.Value ?? AdministratorRestart.IsEnabled'),
+        ('        if (AutoRestartAsAdminEnabled && !IsStartupAsAdminEnabled)',
+         '        // Loading the manual launch preference must not modify an existing Windows startup task.\n'
+         '        if (!IsStartupEnabled && AutoRestartAsAdminEnabled && !IsStartupAsAdminEnabled)'),
+    ])
+    assert (app / vm).read_text(encoding='utf-8').replace('        Storage.RefreshStaticResourceStatus();\n', '') == (public / vm).read_text(encoding='utf-8')
+    picker = 'Command="{x:Bind DataContext.PickGamePathCommand, Mode=OneWay}"'
+    edit(app / 'UI/Xaml/View/Page/LaunchGamePage.xaml', [
+        (picker, 'AutomationProperties.AutomationId="GamePathPicker"\n                        ' + picker),
+    ])
+    test = 'RuntimeBehavior/AdministratorStartupTest.cs'
+    shutil.copyfile(public_tests / test, tests / test)
+    project = 'Snap.Hutao.Remastered.Test.csproj'
+    links = (public_tests / project).read_text(encoding='utf-8').splitlines()
+    anchor = next(line for line in links if 'Production/StartupPipeName.cs' in line)
+    add = [line for line in links if any('Production/' + item in line for item in
+           ('AdministratorRestart.Preference.cs', 'SettingKeys.cs', 'PortableProfile.cs'))]
+    assert len(add) == 3
+    edit(tests / project, [(anchor, '\n'.join([anchor] + add))])
+    print('::notice::Prepared shared elevation preference and portable profile recovery with the standard Windows consent flow')
 
 def prepare():
     # The snapshot is consumed only on the ephemeral runner, outside the public checkout.
@@ -91,6 +126,7 @@ def prepare():
              '<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>')
     replace(app/'Snap.Hutao.Remastered.csproj', b'<OutputType>WinExe</OutputType>', b'<OutputType>WinExe</OutputType>'+attrs.encode())
     replace(app/'Package.appxmanifest', b'Version="2.1.0.0"', f'Version="{short}.0"'.encode())
+    apply_startup(app)
     import fps_settings
     fps_settings.apply(app)
     import independent_fps
@@ -130,6 +166,12 @@ def tests():
          'FinalStateAlsoBoundsBothTargets', 'InvalidSettingsUseTheirOwnDefault',
          'IndependentSwitchesRoundTrip', 'PreviousSettingsPreserveEffectiveState', 'PreviousPresetWithOmittedChildDefaultsToOldMaster'))]
     assert len(fps_cases) >= 15 and all(t.get('outcome')=='Passed' for t in fps_cases)
+    startup = [t for t in tests if t.get('testName', '') in {
+        'FreshStartupRequestsConsentOnlyWhenNotAlreadyElevated', 'SavedAdminChoiceSurvivesRestartAndCanBeChanged',
+        'UnreadableSettingDoesNotTriggerElevation', 'ElevatedRestartRecoversOnlyItsOwnPortableProfile',
+        'RelativeProfileOverrideIsRejected'}]
+    assert len(startup) == 5 and all(t.get('outcome') == 'Passed' for t in startup)
+    print('::notice::All five administrator startup and portable data path tests passed')
     print(f'::notice::Release tests: total {len(tests)}, passed {passed}, not executed {skipped}')
     run('pwsh','-NoProfile','-File','scripts/Test-ViewModelBindingDeclarations.ps1')
 
@@ -160,10 +202,10 @@ def pack():
     output.mkdir()
     # Copy only the unchanged offline data and MIT component from the public
     # GPTRefrash predecessor, never the updater or a legacy local component.
-    seed_version = '0.2.6.261226'
+    seed_version = '0.2.7.261226'
     name = base.format(seed_version,'Full')
     subprocess.run(['gh','release','download','v'+seed_version,'-R',repo,'-p',name],check=True)
-    assert sha(name) == '12a5d6c0429f43feecdf6d0851be0381d50c3893bb7c279a0bb4df7821b5d4cf'
+    assert sha(name) == '9d6f9dc8ba97593c1bcb58acabb411ca6b0554c5d05d3cb901fd78404bdde98c'
     with zipfile.ZipFile(name) as seed:
         note = Path('README-PORTABLE.txt').read_text(encoding='utf-8')
         assert version in note and '120 FPS' in note and '10–240 FPS' in note

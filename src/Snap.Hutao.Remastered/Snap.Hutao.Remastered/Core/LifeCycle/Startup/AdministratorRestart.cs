@@ -2,33 +2,17 @@
 // Licensed under the MIT license.
 
 using Microsoft.Windows.AppLifecycle;
-using Snap.Hutao.Remastered.Core.Setting;
 using Snap.Hutao.Remastered.Factory.Process;
 using System.Diagnostics;
 
 namespace Snap.Hutao.Remastered.Core.LifeCycle.Startup;
 
-/// <summary>
-/// Relaunches the application elevated when the user configured it to always run as
-/// administrator.
-/// </summary>
-internal static class AdministratorRestart
+/// <summary>Requests elevation with normal Windows consent before the first XAML window.</summary>
+internal static partial class AdministratorRestart
 {
     public static bool ShouldRestart()
     {
-        try
-        {
-            if (Environment.IsPrivilegedProcess)
-            {
-                return false;
-            }
-
-            return LocalSetting.Get(SettingKeys.AutoRestartAsAdmin, false);
-        }
-        catch
-        {
-            return false;
-        }
+        return ShouldRestart(Environment.IsPrivilegedProcess);
     }
 
     /// <summary>Starts the elevated instance; false means the user declined or it failed.</summary>
@@ -45,6 +29,11 @@ internal static class AdministratorRestart
 
             ProcessFactory.StartUsingShellExecuteRunAs(currentProcessPath, forwardedArguments);
             return true;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) // ERROR_CANCELLED
+        {
+            // Bootstrap reclaims the single-instance key and opens normally.
+            return false;
         }
         catch (Exception ex)
         {

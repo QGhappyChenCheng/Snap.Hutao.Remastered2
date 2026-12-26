@@ -24,17 +24,8 @@ internal static class AppDataPaths
 
     private static string? ResolveProfileRoot()
     {
-        string? root = Environment.GetEnvironmentVariable("SNAP_HUTAO_PROFILE_ROOT");
-        if (string.IsNullOrWhiteSpace(root) || RuntimeEnvironment.IsPackaged)
-        {
-            return null;
-        }
-
-        if (!Path.IsPathFullyQualified(root))
-        {
-            throw new ArgumentException("SNAP_HUTAO_PROFILE_ROOT must be an absolute path.");
-        }
-
-        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        return RuntimeEnvironment.IsPackaged
+            ? null
+            : PortableProfile.Resolve(Environment.GetEnvironmentVariable("SNAP_HUTAO_PROFILE_ROOT"), Environment.ProcessPath);
     }
 }

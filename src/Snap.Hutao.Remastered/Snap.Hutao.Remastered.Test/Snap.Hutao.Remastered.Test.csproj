@@ -16,6 +16,9 @@
   <ItemGroup>
     <Compile Include="../Snap.Hutao.Remastered/Core/Graphics/Imaging/MemoryBufferByteAccess.cs" Link="Production/MemoryBufferByteAccess.cs" />
     <Compile Include="../Snap.Hutao.Remastered/Core/LifeCycle/InterProcess/StartupPipeName.cs" Link="Production/StartupPipeName.cs" />
+    <Compile Include="../Snap.Hutao.Remastered/Core/LifeCycle/Startup/AdministratorRestart.Preference.cs" Link="Production/AdministratorRestart.Preference.cs" />
+    <Compile Include="../Snap.Hutao.Remastered/Core/Setting/SettingKeys.cs" Link="Production/SettingKeys.cs" />
+    <Compile Include="../Snap.Hutao.Remastered/Core/PortableProfile.cs" Link="Production/PortableProfile.cs" />
     <Compile Include="../Snap.Hutao.Remastered/UI/Xaml/ItemsSourceHelper.cs" Link="Production/ItemsSourceHelper.cs" />
     <Compile Include="../Snap.Hutao.Remastered/Web/Hoyolab/Takumi/GameRecord/WorldExploration.cs" Link="Production/Http/WorldExploration.cs" />
     <Compile Include="../Snap.Hutao.Remastered/Web/Hoyolab/Takumi/GameRecord/WorldExplorationType.cs" Link="Production/Http/WorldExplorationType.cs" />

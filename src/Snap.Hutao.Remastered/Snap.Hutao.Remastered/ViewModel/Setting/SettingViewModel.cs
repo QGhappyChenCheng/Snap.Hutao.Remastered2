@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml.Controls;
 using Snap.Hutao.Remastered.Core;
 using Snap.Hutao.Remastered.Core.Diagnostics;
+using Snap.Hutao.Remastered.Core.LifeCycle.Startup;
 using Snap.Hutao.Remastered.Core.Logging;
 using Snap.Hutao.Remastered.Core.Setting;
 using Snap.Hutao.Remastered.Core.Shell;
@@ -123,7 +124,7 @@ public sealed partial class SettingViewModel : Abstraction.ViewModel, INavigatio
 
     public bool AutoRestartAsAdminEnabled
     {
-        get => AppOptions?.AutoRestartAsAdmin?.Value ?? false;
+        get => AppOptions?.AutoRestartAsAdmin?.Value ?? AdministratorRestart.IsEnabled;
         set
         {
             if (AppOptions is null)
@@ -273,7 +274,8 @@ public sealed partial class SettingViewModel : Abstraction.ViewModel, INavigatio
             messenger.Send(InfoBarMessage.Error(SH.ViewModelSettingStartupRegistrationFailed, ex));
         }
 
-        if (AutoRestartAsAdminEnabled && !IsStartupAsAdminEnabled)
+        // Loading the manual launch preference must not modify an existing Windows startup task.
+        if (!IsStartupEnabled && AutoRestartAsAdminEnabled && !IsStartupAsAdminEnabled)
         {
             IsStartupAsAdminEnabled = true;
         }

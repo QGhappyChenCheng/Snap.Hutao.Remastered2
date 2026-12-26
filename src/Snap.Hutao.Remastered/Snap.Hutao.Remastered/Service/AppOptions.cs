@@ -4,6 +4,7 @@
 // Licensed under the MIT license.
 
 using Microsoft.UI.Xaml;
+using Snap.Hutao.Remastered.Core.LifeCycle.Startup;
 using Snap.Hutao.Remastered.Core.Property;
 using Snap.Hutao.Remastered.Core.Setting;
 using Snap.Hutao.Remastered.Model;
@@ -188,7 +189,7 @@ public sealed partial class AppOptions : DbStoreOptions
     public IObservableProperty<bool> IsNotifyIconBackgroundHintEnabled { get => field ??= CreateProperty(SettingKeys.IsNotifyIconBackgroundHintEnabled, true); }
 
     [field: MaybeNull]
-    public IObservableProperty<bool> AutoRestartAsAdmin { get => field ??= CreateProperty(SettingKeys.AutoRestartAsAdmin, false).WithValueChangedCallback(OnAutoRestartAsAdminChanged, this); }
+    public IObservableProperty<bool> AutoRestartAsAdmin { get => field ??= CreateProperty(SettingKeys.AutoRestartAsAdmin, AdministratorRestart.IsEnabled).WithValueChangedCallback(OnAutoRestartAsAdminChanged, this); }
 
     [field: MaybeNull]
     public IObservableProperty<bool> IsStartupEnabled { get => field ??= CreateProperty(SettingKeys.StartupEnabled, false); }
