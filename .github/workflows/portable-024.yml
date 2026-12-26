@@ -3,7 +3,8 @@ on:
   push:
     branches: [release/0.2.7.261226]
 permissions:
-  contents: read
+  # GitHub requires push access to view unpublished releases. Only the download step receives the token.
+  contents: write
 jobs:
   check:
     if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
