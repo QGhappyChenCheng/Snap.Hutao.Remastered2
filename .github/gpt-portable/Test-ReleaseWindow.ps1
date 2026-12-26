@@ -36,30 +36,26 @@ if (!(Get-WebViewRuntime)) {
 }
 Write-Output "::notice::WebView2 runtime $((Get-WebViewRuntime).VersionInfo.ProductVersion) for a disposable $Mode profile"
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-# Only this disposable child process will use the loopback endpoint.
-# Close every connection without serving, forwarding or inspecting any traffic.
-$attempts = 0
-if ($Offline) {
-    $endpoint = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
-    $endpoint.Start()
-    $port = $endpoint.LocalEndpoint.Port
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--proxy-server=http://127.0.0.1:$port --disable-quic"
-}
-$launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
-if (!$launcher.WaitForExit(45000) -or $launcher.ExitCode) { throw 'Launcher failed' }
 $process = $null
 $observed = $false
 $owned = 0
 $labels = @()
+$rule = $null
 try {
-    for ($i = 0; $i -lt 75 -and !$observed; $i++) {
+    if ($Offline) {
+        # This is an ephemeral GitHub VM, with a separate WebView2 profile.
+        # Scope the temporary block to the WebView2 runtime executable only.
+        $runtime = (Get-WebViewRuntime).FullName
+        if ([IO.Path]::GetFileName($runtime) -ne 'msedgewebview2.exe') { throw 'Missing runtime' }
+        $name = 'Hutao-WebView2-Test-' + [guid]::NewGuid().ToString()
+        $rule = New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Program $runtime -Profile Any -Action Block
+        $active = @((Get-NetFirewallProfile) | Where-Object { $_.Enabled -eq 'True' })
+        Write-Output "::notice::Offline case limited to msedgewebview2.exe on the test VM ($($active.Count) enabled profiles)"
+    }
+    $launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
+    if (!$launcher.WaitForExit(45000) -or $launcher.ExitCode) { throw 'Launcher failed' }
+    for ($i = 0; $i -lt 50 -and !$observed; $i++) {
         Start-Sleep 1
-        if ($Offline) {
-            for ($j=0; $j -lt 64 -and $endpoint.Pending(); $j++) {
-                $endpoint.AcceptTcpClient().Dispose()
-                $attempts++
-            }
-        }
         if (!$process) {
             $process = Get-Process -Name 'Snap.Hutao.Remastered' -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -or $_.Path -eq "$base\App\Snap.Hutao.Remastered.exe" } | Select-Object -First 1
@@ -82,6 +78,9 @@ try {
                         if ($labels -notcontains $label) { $labels += $label }
                     }
                     if ($Offline) {
+                        if ($name -like "*$expected*" -and $name -like '*GPTRefrash*' -and $name -like '*GitHub*') {
+                            throw 'The WebView reached GitHub despite the test rule'
+                        }
                         if ($name -match 'GitHub could not load|GPTRefrash release notes|GPTRefrash . Release notes') { $observed = $true }
                     } elseif ($name -like "*$expected*" -and $name -like '*GPTRefrash*' -and $name -like '*GitHub*') {
                         $observed = $true
@@ -94,12 +93,11 @@ try {
     $saved = (Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json).$lastKey
     if (!$observed) {
         $web = Test-Path "$profile\WebView2"
-        throw "No matching release document. Windows $owned, WebView profile $web, version $saved, local connections $attempts, labels $($labels -join ' ')"
+        throw "No matching release document. Windows $owned, WebView profile $web, version $saved, labels $($labels -join ' ')"
     }
     if ($saved -ne '0.2.9.261226') { throw 'Missing first-launch version change' }
     if ($Offline) {
-        if (!$attempts) { throw 'The simulated endpoint received no connections' }
-        Write-Output "::notice::$Mode verified the bilingual retry page after a simulated GitHub connection failure ($attempts local connections closed)"
+        Write-Output "::notice::$Mode verified the bilingual retry page after a simulated GitHub connection failure"
     } else {
         Write-Output "::notice::$Mode verified GitHub release $expected in the real startup WebView2 window after upgrading from 0.2.8"
     }
@@ -108,8 +106,8 @@ try {
         $null = $process.CloseMainWindow()
         if (!$process.WaitForExit(5000)) { $process.Kill(); $null = $process.WaitForExit(5000) }
     }
-    if ($Offline) {
-        $endpoint.Stop()
-        Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+    if ($rule) {
+        Remove-NetFirewallRule -Name $rule.Name
+        Write-Output '::notice::Removed the temporary WebView2 test rule'
     }
 }
