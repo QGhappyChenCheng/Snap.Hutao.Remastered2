@@ -10,14 +10,15 @@ jobs:
     timeout-minutes: 8
     steps:
       - name: Test full and incremental selection using public latest release
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
+          Write-Output "::notice::PowerShell $($PSVersionTable.PSVersion) Utility=$((Get-Command Get-FileHash).Source)"
           $repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
           $tag = 'v0.2.4.261226'
           $prefix = "https://github.com/$repo/releases/download/$tag"
-          Invoke-WebRequest "$prefix/Update-Portable.cmd" -OutFile Update-Portable.cmd
+          Invoke-WebRequest -UseBasicParsing "$prefix/Update-Portable.cmd" -OutFile Update-Portable.cmd
           if ((Get-FileHash Update-Portable.cmd).Hash -ne '14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c') { throw 'Unexpected script hash' }
           Set-Content -Encoding ascii portable-version.txt '0.1.3.261225'
           foreach ($mode in @('Full','Update')) {
@@ -34,7 +35,7 @@ jobs:
           $markers = @("Snap.Hutao.Data/test.txt", "App/OfflineContentDelivery/test.txt", "App/BundledImages/manifest.json", "App/BundledMetadata/CHS/GenshinMetadata.hutaobin")
           $test = [guid]::NewGuid().ToString()
           foreach ($path in $markers) { Set-Content -Encoding ascii -LiteralPath $path -Value $test }
-          $install = cmd.exe /d /c "Update-Portable.cmd -NonInteractive -NoLaunch" 2>&1 | Out-String
+          $install = cmd.exe /d /c "Update-Portable.cmd -NonInteractive -NoLaunch" | Out-String
           $status = $LASTEXITCODE
           Write-Output "::notice::status=$status size=$($install.Length) tmp=$(Test-Path _update_tmp) exe=$(Test-Path App/Snap.Hutao.Remastered.exe)"
           $diag = (($install -split '[\r\n]+' | Where-Object { $_ -and $_ -notmatch '^\s*[#=]' } | Select-Object -Last 16) -join ' / ')
