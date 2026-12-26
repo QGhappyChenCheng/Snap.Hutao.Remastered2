@@ -1,63 +1,139 @@
-# AOT 开发与验收项目：用途与操作
+# Database development with Native AOT · 原生预编译数据库开发
 
-以下两个项目都用于生成和验证生产数据库代码，位于本目录并加入 slnx 的 AOT Development 分组。主应用不会启动或打包它们，也不安装后台服务；正常启动项目仍选 Snap.Hutao.Remastered。
-保留源码；bin/obj 是本机产物，不提交。当前所有命令均使用 Debug。
+[English](#english) · [简体中文](#简体中文)
 
-| 工具 | 解决什么问题 | 输入 → 输出 | 什么时候用 |
-|---|---|---|---|
-| Snap.Hutao.Database.Schema | Native AOT 不能依赖 EF 在启动时反射发现、执行迁移 | 应用 Migrations 中的原迁移/快照 → Core/Database/Schema 下的 SQL 与迁移目录 | 增删改迁移、升级 EF 后重新生成；提交前检查和历史库对照 |
-| Snap.Hutao.Database.Model | EF 原生程序不能在运行时构造模型、编译 LINQ 查询 | 真实生产上下文/25 个实体/查询/JSON DTO → Compiled 下的模型、访问器、官方查询拦截器 | 实体映射、查询、持久化 JSON 或 EF 版本变化后生成并实际原生运行 |
+## English
 
+### Choose the right tool
 
+Start the application with `Snap.Hutao.Remastered`. The **AOT Development** group in the [solution](./Snap.Hutao.Remastered.slnx) contains two build tools. The app ships the generated code and SQL. It never launches the tools, bundles their executables or installs a background service.
 
-两个独立 AotSmoke 测试项目已按用户要求移除；它们不参与应用功能，也不负责生成生产代码。原生生产数据层验证保留在 Model 的 -Native 入口，历史升级对照保留在 Schema 的 --verify 入口。
+| Project | What it generates | When to run it |
+| --- | --- | --- |
+| [Snap.Hutao.Database.Schema](./Snap.Hutao.Database.Schema/) | Reads the original C# migrations and snapshot, then generates SQL and the [migration catalog](./Snap.Hutao.Remastered/Core/Database/Schema/) for startup without reflection. | After an EF upgrade or a migration change. Compare upgrades from historical databases before committing. |
+| [Snap.Hutao.Database.Model](./Snap.Hutao.Database.Model/) | Uses the production context, 25 entities, queries and JSON DTOs to produce the [compiled model, accessors and query interceptors](./Snap.Hutao.Remastered/Model/Entity/Database/Compiled/). This avoids constructing the model or compiling LINQ at runtime. | After changes to mappings, queries, stored JSON or EF. Verify the native host as well. |
 
-## 开发者怎么运行
+### Build and check
 
-仓库根目录：
+Run the commands from the repository root. These examples use Debug.
 
 ```powershell
-# 本地解决方案构建：自动按顺序更新生成产物
+# Build the solution and refresh generated files in dependency order
 dotnet build src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx -c Debug -p:Platform=x64
 
-# 显式生成并运行托管验收
+# Generate files and run the managed checks
 ./scripts/Generate-DatabaseAot.ps1
 
-# 检查生成内容并执行原生数据宿主验收
+# Compare generated files and run the native database host
 ./scripts/Generate-DatabaseAot.ps1 -Check -Native
 ```
 
-主应用通过仅用于构建顺序的 ProjectReference 引用 Model，Model 再引用 Schema。Schema 构建后生成 SQL 与迁移目录；Model 在编译前先引导生成模型/访问器，再生成查询拦截器，最后编译完整宿主。主应用在项目引用构建完成后重新收集生成文件。直接构建主 csproj、Visual Studio 解决方案构建和 Cake 发布均使用该依赖链。普通编译不执行历史库和原生验收；显式脚本保留完整验证。Model 使用 MSBuild 增量输入与输出，生成器只在文件内容变化时写入。生成代码仍提交到仓库，CI 仅更新工作区；提交模型、查询、迁移或依赖变更时一并提交生成差异。
+1. The application has a build-order-only `ProjectReference` to Model, which references Schema. Schema emits SQL and the catalog after it builds.
+2. Model first generates the model and accessors, then the query interceptors, and finally compiles the full host. The application collects the generated files once its references finish building.
+3. A direct application `.csproj` build, Visual Studio and Cake use this sequence. Model declares incremental MSBuild inputs and outputs. Generators write files only when their contents change.
 
-Schema 的同名空上下文仅用于读取历史迁移，**不能拿它执行 migrations add 创建新生产迁移**。
-新增迁移需要包含生产模型和完整历史快照的设计时环境；当前 Model 工具尚未提供这条创作流程。已使用过的迁移 ID 必须保留，不能因修改旧迁移或整理 Git 历史而删除。
+A regular build skips the historical database comparisons and native checks. Use [Generate-DatabaseAot.ps1](../../scripts/Generate-DatabaseAot.ps1) for those checks. Commit the generator sources and any generated changes alongside model, query, migration or dependency changes. CI updates its own workspace. Keep local `bin` and `obj` folders out of Git.
 
-## 数据库到底如何变化
+> [!IMPORTANT]
+> Schema’s empty context with the production name exists only to read historical migrations. Do not run `migrations add` against it. New migrations require the production model and the complete historical snapshot at design time. Model does not currently provide that authoring workflow. Preserve every migration ID used in a released database, even when reorganizing the source history.
 
-应用启动仅执行已生成且校验通过的待执行 SQL；不启动上述工具。已有迁移记录不重写，不删除用户库，不支持自动降级。
-2026-11-12 恢复的是旧提交 7a7a03a7e 中已经使用过的 20261022144006_MakeBackpackEquippedAvatarIdNullable：
+### What happens to a user database
 
-- 该 ID 已在旧数据库的 __EFMigrationsHistory 中出现，后来源码被清理；只保留 47 条的 AOT 登记表会错误拒绝这种 48 条历史。
-- SQL 将 backpack_items.EquippedAvatarId 的旧 NOT NULL/default-0 约束修正为可空，复制原物品数据并恢复原索引/外键。
-- 已经记录第 48 条的数据库启动时不重跑、不修改记录；只有前 47 条的库才执行这条修复。
+At startup the native process validates the embedded SQL and applies pending migrations to the user’s SQLite database. It leaves completed migrations and existing history intact. The process never deletes the database and does not support automatic downgrades. If it finds an unknown ID, it reports the conflicting record and refuses to modify the database.
 
-ProductVersion 是 EF 生成器的完整版本，MigrationId 才标识应用过哪条迁移。当前版本只在 DatabaseMigrations.EfProductVersion 中生成一次，执行每条 SQL 后在同一事务里参数化登记；SQL 文件只保留结构/数据操作，避免包补丁版本造成每份 SQL 都变化。旧库里 10.0.x、11.0.0-rc.x 的记录原样保留。
-全部 csproj 包版本统一在根 Directory.Packages.props 管理。.NET 配套 NuGet 包和 EF Core 包共同使用 HutaoDotNetPackageVersion=11.*，通过正常 NuGet 还原获取稳定 11 系列版本。生成项目与应用使用相同的中心包版本配置，无额外版本变量、生成版本相等校验或构建时还原覆盖。SQL 内容哈希仍保留，显式 --check 验证生成内容。
+On **12 November 2026**, the project restored [`20261022144006_MakeBackpackEquippedAvatarIdNullable`](./Snap.Hutao.Remastered/Core/Database/Schema/20261022144006_MakeBackpackEquippedAvatarIdNullable.sql) from commit `7a7a03a7e`. Its ID had already reached `__EFMigrationsHistory` on some machines before its source was removed. A catalog of 47 entries rejected those valid 48-entry histories.
 
-.NET SDK 是构建工具链，net11.0 是目标框架，.NET Runtime 是执行托管工具的运行时；EF Core Runtime/SQLite Provider/Design 是独立的 NuGet 包。dotnet-ef 是可选的命令行工具，官方要求其工具包与 EF 运行时主版本匹配；本仓库直接调用 Design 服务，因此无需安装或固定 dotnet-ef。SDK 不通过 global.json 固定补丁或功能版本带。需要主动获取最新浮动包时可运行 `dotnet restore src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx --force-evaluate`，随后正常构建。11.* 是 NuGet 还原规则，不意味着应用启动时自动更新。
+- With the first 47 migrations applied, migration 48 makes `backpack_items.EquippedAvatarId` nullable, removing the earlier `NOT NULL` and default-zero constraints. It copies existing items and restores indexes and foreign keys.
+- A database that already records migration 48 skips the operation and keeps the existing row.
 
-官方参考：[EF Core 安装与工具版本](https://learn.microsoft.com/en-us/ef/core/get-started/overview/install)、[Native AOT 与预编译查询](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries)、[MSBuild 集成](https://learn.microsoft.com/en-us/ef/core/cli/msbuild)、[SDK 选择](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)。
+`MigrationId` identifies the applied change. `ProductVersion` records the full EF generator version. The generator writes that version once to [DatabaseMigrations.EfProductVersion](./Snap.Hutao.Remastered/Core/Database/Schema/DatabaseMigrations.g.cs). After executing each script, the application inserts the history record with parameters in the same transaction. SQL files contain schema and data operations, so patch upgrades avoid rewriting every script. Existing `10.0.x` and `11.0.0-rc.x` records remain intact. Content hashes protect the SQL, and `--check` compares the generated output.
 
-## 为什么显式保存 SQL，官方 AOT 路线是什么
+### Why generate SQL in advance?
 
-当前仍然是在应用启动时升级数据库，只是执行预先生成的 SQL，而不是调用 EF Database.Migrate()。
-[EF 11 的 Migrate 源码](https://github.com/dotnet/efcore/blob/v11.0.0/src/EFCore.Relational/Extensions/RelationalDatabaseFacadeExtensions.cs)仍明确标为 RequiresDynamicCode，并建议 migration bundle 或其他执行方式。
-[官方部署文档](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying)提供 bundle、SQL、CLI 和运行时迁移等方案，没有要求所有 AOT 应用采用同一种部署方式。
+[EF Core 11](https://github.com/dotnet/efcore/blob/v11.0.0/src/EFCore.Relational/Extensions/RelationalDatabaseFacadeExtensions.cs) marks `Database.Migrate()` with `RequiresDynamicCode`. Microsoft documents [several deployment choices](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying), including bundles, SQL, command-line tools and runtime migration.
 
-本项目选择保留原 C# 迁移为事实来源，由 EF 官方 SQL 生成器提前生成并嵌入 SQL，以便纯原生主进程启动时自动升级个人 SQLite 库，不引入额外 CoreCLR 迁移进程。SQL 是生成结果，不是另一套手工维护的数据库定义；结构变化的差异应能审查，版本号变化已集中处理。
-查询方面仍使用官方 compiled model/UnsafeAccessors/预编译查询拦截器；它们解决模型和查询运行，不会令 Database.Migrate 自动获得 AOT 支持。
+Here the C# migrations remain authoritative. EF generates reviewable SQL ahead of time so the native client can upgrade personal databases without a separate CoreCLR migration process. EF’s compiled model, `UnsafeAccessors` and precompiled query interceptors handle models and queries. The restriction on `Database.Migrate()` still applies.
 
-当前验证覆盖登记的 48 条迁移，以及已发布过的旧 NOT NULL 列变体。它不等于覆盖 Git 历史中所有被删除、改写的迁移分支；其他未知 ID 仍拒绝修改，并给出具体不匹配记录。
-实现与详细验证见 [数据库说明](https://snaphutaorp.org/zh/development/maintainers/database-aot)，应用交付见 [AOT 报告](https://snaphutaorp.org/zh/development/maintainers/aot-readiness)。
+### Version selection and coverage
 
-Fixtures、样本生成器及文件格式基准检查已按用户要求移除。Model 保留真实实体 CRUD 和基本 JSON 往返；不再声称覆盖原先五份深层旧格式样本。
+[Directory.Packages.props](../../Directory.Packages.props) supplies central package versions for the application and generators. `HutaoDotNetPackageVersion=11.*` selects stable 11-series .NET and EF Core packages at NuGet restore time. This does not trigger application updates. There is no separate generator version, matching-version check or build-time override. To refresh floating dependencies explicitly, run the following command and build again.
+
+```powershell
+dotnet restore src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx --force-evaluate
+```
+
+The SDK supplies the build tools, `net11.0` identifies the target framework and the .NET runtime runs the managed tools. EF Core runtime, SQLite provider and Design services are separate NuGet packages. The repository calls Design services directly. The optional `dotnet-ef` tool should match the EF runtime’s major version if you install it. No `global.json` pins the SDK patch or feature band.
+
+The two standalone AotSmoke projects, old fixtures, sample generator and file-format benchmarks were removed. Schema’s `--verify` compares the 48 registered migrations and the released `NOT NULL` variant. The checks do not cover every discarded historical branch. Model’s `-Native` verification exercises real entity CRUD and basic JSON round trips. The five former deep-format samples are outside this coverage.
+
+- [EF installation and versions](https://learn.microsoft.com/en-us/ef/core/get-started/overview/install) · [Native AOT and precompiled queries](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries) · [MSBuild](https://learn.microsoft.com/en-us/ef/core/cli/msbuild) · [SDK selection](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)
+- Historical upstream references in Chinese, subject to availability, include the [database guide](https://snaphutaorp.org/zh/development/maintainers/database-aot) and [AOT delivery report](https://snaphutaorp.org/zh/development/maintainers/aot-readiness).
+
+---
+
+## 简体中文
+
+### 选择开发工具
+
+日常运行请将 `Snap.Hutao.Remastered` 设为启动项目。[解决方案](./Snap.Hutao.Remastered.slnx)中的 **AOT Development** 分组收录了两个构建工具。主程序使用它们生成的代码和 SQL，发布时不会捆绑或启动这两个工具，也不会安装后台服务。
+
+| 项目 | 生成的内容 | 何时运行 |
+| --- | --- | --- |
+| [Snap.Hutao.Database.Schema](./Snap.Hutao.Database.Schema/) | 从 C# 迁移及快照生成 SQL 和[迁移目录](./Snap.Hutao.Remastered/Core/Database/Schema/)，避免 Native AOT 在启动时依赖反射发现迁移。 | 调整迁移或升级 EF 后重新生成，提交前与历史数据库的升级结果对照。 |
+| [Snap.Hutao.Database.Model](./Snap.Hutao.Database.Model/) | 基于生产上下文、25 个实体、查询及 JSON DTO，生成[编译模型、访问器和查询拦截器](./Snap.Hutao.Remastered/Model/Entity/Database/Compiled/)，避免在运行时构造模型和编译 LINQ。 | 修改实体映射、查询、持久化 JSON 或 EF 版本后重新生成，并运行原生宿主验证。 |
+
+### 构建与验证
+
+在仓库根目录执行下列命令。示例均使用 Debug 配置。
+
+```powershell
+# 构建解决方案，按依赖顺序更新生成文件
+dotnet build src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx -c Debug -p:Platform=x64
+
+# 显式生成并运行托管验证
+./scripts/Generate-DatabaseAot.ps1
+
+# 比对生成内容并执行原生数据宿主验证
+./scripts/Generate-DatabaseAot.ps1 -Check -Native
+```
+
+1. 主程序通过仅控制构建顺序的 `ProjectReference` 引用 Model，后者引用 Schema。Schema 在自身构建完成后生成 SQL 和迁移目录。
+2. Model 先生成模型与访问器，接着生成查询拦截器，最后编译完整宿主。主程序等待项目引用构建结束后重新收集生成文件。
+3. 直接构建应用 `.csproj`、使用 Visual Studio 构建解决方案或通过 Cake 发布都遵循这条依赖链。Model 声明了 MSBuild 增量输入和输出，生成器只在文件内容变化时写入。
+
+普通编译会跳过历史库对照和原生验证。需要完整验证时请运行 [Generate-DatabaseAot.ps1](../../scripts/Generate-DatabaseAot.ps1)。仓库保留生成器源码及生成文件。提交模型、查询、迁移或依赖改动时，请同时提交对应的生成差异。CI 只更新自身工作区，本机的 `bin` 和 `obj` 无需提交。
+
+> [!IMPORTANT]
+> Schema 中与生产上下文同名的空上下文只用于读取历史迁移，禁止用它运行 `migrations add`。创建新迁移需要包含生产模型和完整历史快照的设计时环境。当前 Model 工具尚未提供这项流程。任何已在发布数据库中使用过的迁移 ID 都必须保留，整理源码历史时也一样。
+
+### 用户数据库如何升级
+
+启动时，原生进程校验内嵌 SQL，只对个人 SQLite 数据库应用待执行的迁移。已完成的迁移和历史记录保持原样。程序不会删除用户库，也不支持自动降级。发现未知 ID 时，程序会指出冲突记录并拒绝修改数据库。
+
+**2026 年 11 月 12 日**，项目从提交 `7a7a03a7e` 恢复了 [`20261022144006_MakeBackpackEquippedAvatarIdNullable`](./Snap.Hutao.Remastered/Core/Database/Schema/20261022144006_MakeBackpackEquippedAvatarIdNullable.sql)。在该迁移的源码被移除前，部分数据库的 `__EFMigrationsHistory` 已登记过这个 ID。只有 47 条记录的目录会误拒绝这些有效的 48 条历史。
+
+- 如果数据库已应用前 47 条迁移，第 48 条会将 `backpack_items.EquippedAvatarId` 改为可空，移除原有的 `NOT NULL` 和默认值 0 约束，复制既有物品数据并恢复索引及外键。
+- 如果第 48 条已登记，启动时会跳过该操作并保留原记录。
+
+`MigrationId` 标识已经应用的变更，`ProductVersion` 记录 EF 生成器的完整版本。生成器只在 [DatabaseMigrations.EfProductVersion](./Snap.Hutao.Remastered/Core/Database/Schema/DatabaseMigrations.g.cs) 中写入一次当前版本。每条脚本执行后，程序在同一事务内通过参数化语句登记历史。SQL 文件只包含结构和数据操作，补丁升级无需改写所有脚本。旧库中的 `10.0.x` 和 `11.0.0-rc.x` 记录原样保留。SQL 仍有内容哈希，`--check` 会比对生成结果。
+
+### 为什么提前生成 SQL
+
+[EF Core 11 源码](https://github.com/dotnet/efcore/blob/v11.0.0/src/EFCore.Relational/Extensions/RelationalDatabaseFacadeExtensions.cs)为 `Database.Migrate()` 标记了 `RequiresDynamicCode`。微软的[迁移部署文档](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying)提供迁移包、SQL、命令行工具和运行时迁移等多种选择。
+
+本项目以 C# 迁移为依据，提前通过 EF 生成可审查的 SQL。这样原生客户端启动时即可升级个人数据库，无需另外启动 CoreCLR 迁移进程。EF 的编译模型、`UnsafeAccessors` 与预编译查询拦截器负责模型和查询，`Database.Migrate()` 的动态代码限制仍然存在。
+
+### 版本选择与验证范围
+
+应用及生成工具均使用 [Directory.Packages.props](../../Directory.Packages.props) 集中管理包版本。`HutaoDotNetPackageVersion=11.*` 在 NuGet 还原时选择稳定的 11 系列 .NET 配套包和 EF Core 包，不会触发应用启动更新。生成器没有独立版本变量、版本相等检查或构建期还原覆盖。若要主动刷新浮动依赖，执行以下命令后再次构建。
+
+```powershell
+dotnet restore src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx --force-evaluate
+```
+
+SDK 提供构建工具链，`net11.0` 标识目标框架，.NET 运行时负责执行托管工具。EF Core 运行库、SQLite 提供程序和 Design 服务各自使用独立的 NuGet 包。项目直接调用 Design 服务，`dotnet-ef` 为可选工具，安装时应与 EF 运行库主版本一致。仓库没有使用 `global.json` 固定 SDK 补丁或功能版本带。
+
+两个独立的 AotSmoke 项目、旧测试样本、样本生成器及文件格式基准检查均已移除。Schema 的 `--verify` 验证登记的 48 条迁移和曾发布的 `NOT NULL` 列变体，未覆盖所有已删除或改写的历史分支。Model 的 `-Native` 验证覆盖真实实体的增删改查和基本的 JSON 往返，原有五份深层旧格式样本已不在验证范围内。
+
+- [EF 安装和版本](https://learn.microsoft.com/en-us/ef/core/get-started/overview/install) · [Native AOT 与预编译查询](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries) · [MSBuild 集成](https://learn.microsoft.com/en-us/ef/core/cli/msbuild) · [SDK 选择](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)
+- [数据库指南](https://snaphutaorp.org/zh/development/maintainers/database-aot)和 [AOT 交付报告](https://snaphutaorp.org/zh/development/maintainers/aot-readiness)为上游历史资料，链接可能已无法访问。

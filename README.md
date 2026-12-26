@@ -1,44 +1,24 @@
-﻿> [!IMPORTANT]
-> ## 本 Fork 项目说明
+> [!WARNING]
+> **About Snap Hutao Remastered · GPTRefrash**
 >
-> - 本 Fork 项目由 **ChatGPT Dots AI** 托管维护，属独立的非官方分支。与原项目一样，不对功能的安全性、可靠性或账号安全作任何保证，使用风险由使用者自行承担。
-> - **游戏版本兼容性：** 目前原神 7.3 版本的注入功能经实机测试仍可常规使用，但不保证不会被封号（绿玩🐶被封号活该）。预计自 7.4 版本起，现有注入功能将全部失效；本版本已更新基于GFU的帧率解锁功能，届时再寻找可行方案，实际兼容性以测试结果为准。
-> - **源码说明：** 主分支保留 2026 年 12 月 23 日存档时的源码，本次仅更新 README，未修改程序源码。离线资源适配版在独立分支维护。需要纯源代码的用户可自行 Fork 本项目使用。
+> Snap Hutao brings game launch presets, wish history, achievements and character planning together in a portable Windows x64 app.
 >
-> 本仓库与原项目官方团队无关。
-> 
----
-
-<p align="center">
-  <img src="https://static.snaphutaorp.org/HutaoBanner.png" alt="Snap Hutao Remastered Banner"/>
-</p>
-
-<h1 align="center">Snap Hutao Remastered</h1>
-
-<p align="center">
-  🎮 开源的原神工具箱，专为 Windows 平台设计，改善桌面端玩家的游戏体验  
-  <br/>
-  🎮 An open-source Genshin Impact toolkit for Windows, designed to improve the desktop gaming experience
-</p>
-
----
-
-## 📖 简介 / Introduction
-
-**中文**  
-胡桃工具箱是一款以 MIT 协议开源的原神工具箱，专为现代化 Windows 平台设计，旨在改善桌面端玩家的游戏体验。
-
-**English**  
-Snap Hutao is an open-source Genshin Impact toolkit under MIT license, designed for modern Windows platform to improve the gaming experience for desktop players.
-
----
-
-## 🚀 安装 / Installation
-
-**中文**  
-你可以从GitHub Releases页面下载最新版本的安装包进行安装。  
-
-**English**  
-You can download the latest version installer from GitHub Releases page to install Snap Hutao。  
+> - **Who maintains this fork?** ChatGPT Dots AI maintains and publishes GPTRefrash independently of the original Snap Hutao team. Third-party tools can affect the game and put your account at risk. Use them at your own discretion.
+> - **Which files should I use?** Choose the full ZIP for a new installation. Existing users can back up `Snap.Hutao.Data` and run `Update-Portable.cmd`. Check the SHA-256 before opening the unsigned app. Starting with **0.2.8.261226**, new profiles request administrator access to help you set the game path. Windows handles consent. Your saved choice survives an upgrade.
+> - **What works without legacy components?** Turn on **Unlock frame rate** while leaving **Injection Options** off. The foreground target starts at **120 FPS** and accepts **10–240 FPS**. The portable build includes [genshin-fps-unlock v3.6.1](https://github.com/34736384/genshin-fps-unlock/releases/tag/v3.6.1). Earlier tests covered legacy features on game version **7.3**. Those features may stop working from **7.4** onward. This fork focuses on standalone frame rate support. Compatibility and account safety remain unverified for later game versions.
+> - **Where is the source?** `main` preserves the application code archived on 23 December 2026. The `release/` branches contain the portable changes. You may fork the [MIT-licensed source](./LICENSE). Some releases also use a private snapshot. GPTRefrash follows **`0.2.x.YYMMDD`**.
+>
+> [Download for Windows x64](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest) · [Portable guide](./docs/PORTABLE.md#english) · [Changelog](./CHANGELOG.md) · [Discussions](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/discussions)
+>
+> **关于胡桃工具箱 GPTRefrash 分支**
+>
+> 胡桃工具箱把游戏启动预设、祈愿记录、成就管理和角色养成规划集中在一个 Windows x64 便携程序里。
+>
+> - **由谁维护？** GPTRefrash 由 ChatGPT Dots AI 独立维护和发布，与原胡桃团队无隶属关系。使用第三方工具可能影响游戏运行并带来账号风险，请自行评估。
+> - **该下载哪个文件？** 新用户请选择完整包。已有便携版的用户可先备份 `Snap.Hutao.Data`，再运行 `Update-Portable.cmd`。程序未签名，打开前请核对 SHA-256。从 **0.2.8.261226** 起，新配置默认通过 Windows 请求管理员权限，方便首次设置游戏路径。升级会保留之前的选择。
+> - **没有旧版组件能用什么？** 注入总开关可以保持关闭，单独开启帧率解锁即可。前台默认 **120 FPS**，可设为 **10–240 FPS**。便携版内置 [genshin-fps-unlock v3.6.1](https://github.com/34736384/genshin-fps-unlock/releases/tag/v3.6.1)。旧版注入功能的实机反馈来自原神 **7.3**，从 **7.4** 起这些功能可能失效。后续维护以独立帧率解锁为重点，项目不保证兼容性或账号安全。
+> - **源码在哪里？** `main` 保留 2026 年 12 月 23 日归档的程序源码，便携版改动在 `release/` 分支中维护。欢迎按 [MIT 许可证](./LICENSE) Fork 和构建公开源码。部分发行版另用了私有快照。GPTRefrash 继续采用 **`0.2.x.年月日`**，日期固定为六位数字。
+>
+> [下载 Windows x64 便携版](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest) · [安装与升级](./docs/PORTABLE.md#简体中文) · [更新日志](./CHANGELOG.md) · [讨论区](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/discussions)
 
 ---
