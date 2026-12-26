@@ -21,37 +21,6 @@
   🎮 An open-source Genshin Impact toolkit for Windows, designed to improve the desktop gaming experience
 </p>
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center" style="padding:0 10px;">
-        <b>Latest CI/CD Build</sub>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <b>Latest Release</sub>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <b>Downloads</sub>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" style="padding:0 10px;">
-        <a href="https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/actions/workflows/canary.yml">
-          <img src="https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/actions/workflows/canary.yml/badge.svg" alt="Build Status"/>
-        </a>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <a href="https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/releases/latest">
-          <img src="https://img.shields.io/github/release/SnapHutaoRemasteringProject/Snap.Hutao.Remastered?style=flat" alt="Release"/>
-        </a>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <img src="https://img.shields.io/github/downloads/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/total.svg?style=flat" alt="Downloads"/>
-      </td>
-    </tr>
-  </table>
-</div>
-
 ---
 
 ## 📖 简介 / Introduction
