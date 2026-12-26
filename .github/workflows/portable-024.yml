@@ -19,6 +19,9 @@ jobs:
       - name: Use the 0.2.4 updater to upgrade the previous portable installation
         shell: powershell
         run: ./.github/gpt-portable/Test-Live.ps1 -Mode Update
+      - name: Check both installed frame rate inputs and overlay sliders
+        shell: pwsh
+        run: python ./.github/gpt-portable/Check-PackagedUI.py "$env:RUNNER_TEMP/Hutao Update/App/resources.pri"
       - name: Check the updated application and frame rate controls
         shell: powershell
         run: ./.github/gpt-portable/Test-FrameRateUI.ps1
