@@ -1,0 +1,73 @@
+name: Package 0.1.3.261225 for GPTRefrash
+on:
+  push:
+    branches: [build/mirror-0.1.3.261225]
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: .github/mirror
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11'
+      - name: Receive encrypted, short-lived download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python mirror.py receive
+      - name: Verify source assets and prepare launcher
+        run: python mirror.py fetch
+      - name: Publish Windows launcher with matching update URL
+        run: |
+          dotnet publish launcher/Portable.csproj -c Release -r win-x64 -o built -p:ApplicationIcon=Logo.ico -p:RestoreSources=https://api.nuget.org/v3/index.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!(Test-Path built/Snap.Hutao.Portable.exe)) { throw 'No launcher' }
+      - name: Verify both repacked archives and calculate SHA-256
+        run: python mirror.py pack
+      - name: Test updater selection with a release fixture in PowerShell 5.1
+        shell: powershell
+        run: |
+          $env:HUTAO_UPDATER_SCRIPT = (Resolve-Path release/Update-Portable.cmd).Path
+          $env:HUTAO_UPDATER_DIR = (Resolve-Path release).Path + '\'
+          $env:HUTAO_UPDATER_ARGS = '-CheckOnly -NonInteractive -Force'
+          $payload = [IO.File]::ReadAllText($env:HUTAO_UPDATER_SCRIPT)
+          $payload = $payload.Substring($payload.IndexOf('#__HUTAO_PS_PAYLOAD__') + '#__HUTAO_PS_PAYLOAD__'.Length)
+          function Invoke-RestMethod($Uri, $Headers, $TimeoutSec) {
+            if ($Uri -cne 'https://api.github.com/repos/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest') { exit 2 }
+            $assets = Get-ChildItem release -File | ForEach-Object { [pscustomobject]@{name=$_.Name;size=$_.Length;browser_download_url="https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/download/v0.1.3.261225/$($_.Name)"} }
+            return [pscustomobject]@{tag_name='v0.1.3.261225'; assets=$assets; html_url='https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/tag/v0.1.3.261225'}
+          }
+          & ([scriptblock]::Create($payload))
+      - name: Verify launcher and isolated profile
+        run: |
+          trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
+          $root = (Resolve-Path smoke).Path
+          $p = Start-Process "$root/Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
+          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw 'Launcher failed' }
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 1
+            $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding })
+            if ($windows.Count -gt 0 -and (Test-Path "$root/Snap.Hutao.Data")) { break }
+          }
+          if ($i -eq 60) { throw 'No responsive application window with isolated profile' }
+          Start-Sleep 5
+          $window = $windows[0]
+          $window.Refresh()
+          if ($window.HasExited -or !$window.Responding -or $window.MainWindowHandle -eq 0) { throw 'Application did not stay responsive' }
+          Write-Output "::notice::Window $($window.MainWindowTitle) responsive with isolated profile"
+          $null = $window.CloseMainWindow()
+          if (!$window.WaitForExit(8000)) { $window.Kill() }
+      - name: Attach four verified assets to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python mirror.py upload
+
