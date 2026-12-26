@@ -42,6 +42,8 @@ if ($Mode -eq 'Full') {
     if ($LASTEXITCODE) { throw 'Cannot extract previous version' }
     Assert-FileHash 'Update-Portable.cmd' 'f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a'
     Assert-FileHash 'App/Snap.Hutao.Remastered.exe' '87c2ca52162e66a54ca5d895567bb57a53dee1ae1fb471cc571ba937e813e424'
+    # Keep a verified, older launcher for the interrupted upgrade check.
+    Copy-Item -LiteralPath 'Snap.Hutao.Portable.exe' -Destination "$env:RUNNER_TEMP/previous-launcher.exe"
     if ((Get-Content portable-version.txt -Raw).Trim() -ne $previous) { throw 'Wrong initial version' }
     foreach ($dir in 'BundledImages','BundledMetadata') {
         Move-Item -LiteralPath "$full\App\$dir" -Destination "App\$dir"
@@ -113,5 +115,8 @@ if ($Mode -eq 'Update') {
 }
 $result = cmd.exe /d /c 'Replay-Tag.cmd -CheckOnly -NonInteractive' | Out-String
 if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Archive version check failed' }
+if ($Mode -eq 'Update') {
+    & "$PSScriptRoot/repair/Test-SameVersion.ps1" -PreviousLauncher "$env:RUNNER_TEMP/previous-launcher.exe"
+}
 Remove-Item -LiteralPath "$work/Replay-Tag.cmd"
 Write-Output "::notice::$Mode verified the application, launcher, script, standalone component, offline resources and archived version"
