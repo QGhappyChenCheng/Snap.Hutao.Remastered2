@@ -2,9 +2,12 @@
 
 var target = Argument("target", "Build");
 var configuration = Argument("configuration", "Release");
-var unsignedCanary = GitHubActions.IsRunningOnGitHubActions
-    && GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Canary"
-    && Argument("unsignedCanary", false);
+// Only the matching preview workflow can request an unsigned build.
+var unsignedPreview = GitHubActions.IsRunningOnGitHubActions
+    && ((GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Canary"
+            && Argument("unsignedCanary", false))
+        || (GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Alpha"
+            && Argument("unsignedAlpha", false)));
 
 // Pre-define
 
@@ -73,7 +76,7 @@ if (GitHubActions.IsRunningOnGitHubActions)
             throw new Exception("Unsupported workflow.");
         }
 
-        if (!unsignedCanary)
+        if (!unsignedPreview)
         {
             var certificateBase64 = HasEnvironmentVariable("CERTIFICATE") ? EnvironmentVariable("CERTIFICATE") : throw new Exception("Cannot find CERTIFICATE");
             pw = HasEnvironmentVariable("PW") ? EnvironmentVariable("PW") : throw new Exception("Cannot find PW");
@@ -266,7 +269,7 @@ Task("Remove unused files")
 });
 
 Task("Inner Sign")
-    .WithCriteria(!unsignedCanary)
+    .WithCriteria(!unsignedPreview)
     .IsDependentOn("Build binary package")
     .Does(() =>
 {
@@ -361,7 +364,7 @@ Task("Build MSIX")
 });
 
 Task("Sign")
-    .WithCriteria(!unsignedCanary)
+    .WithCriteria(!unsignedPreview)
     .IsDependentOn("Build MSIX")
     .Does(() =>
 {
@@ -418,7 +421,7 @@ Task("Sign")
 // Only a signed Canary can opt into AppPackages.
 Task("Build AppPackages")
     .IsDependentOn("Sign")
-    .WithCriteria(!unsignedCanary && GitHubActions.IsRunningOnGitHubActions
+    .WithCriteria(!unsignedPreview && GitHubActions.IsRunningOnGitHubActions
         && !GitHubActions.Environment.PullRequest.IsPullRequest
         && (GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Alpha"
             || (GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Canary"
