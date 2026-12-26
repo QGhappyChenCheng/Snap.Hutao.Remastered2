@@ -36,7 +36,15 @@ if (!(Get-WebViewRuntime)) {
 }
 Write-Output "::notice::WebView2 runtime $((Get-WebViewRuntime).VersionInfo.ProductVersion) for a disposable $Mode profile"
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-if ($Offline) { $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--host-resolver-rules="MAP github.com ~NOTFOUND"' }
+# Only this disposable child process will use the loopback endpoint.
+# Close every connection without serving, forwarding or inspecting any traffic.
+$attempts = 0
+if ($Offline) {
+    $endpoint = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $endpoint.Start()
+    $port = $endpoint.LocalEndpoint.Port
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--proxy-server=http://127.0.0.1:$port --disable-quic"
+}
 $launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
 if (!$launcher.WaitForExit(45000) -or $launcher.ExitCode) { throw 'Launcher failed' }
 $process = $null
@@ -46,6 +54,12 @@ $labels = @()
 try {
     for ($i = 0; $i -lt 75 -and !$observed; $i++) {
         Start-Sleep 1
+        if ($Offline) {
+            for ($j=0; $j -lt 64 -and $endpoint.Pending(); $j++) {
+                $endpoint.AcceptTcpClient().Dispose()
+                $attempts++
+            }
+        }
         if (!$process) {
             $process = Get-Process -Name 'Snap.Hutao.Remastered' -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -or $_.Path -eq "$base\App\Snap.Hutao.Remastered.exe" } | Select-Object -First 1
@@ -63,8 +77,9 @@ try {
                     foreach ($child in $elements) { $names += $child.Current.Name }
                 }
                 foreach ($name in $names) {
-                    if ($name -match 'GitHub|GPTRefrash|snaphutaorp|ERR_|WebView2' -and $labels -notcontains $name -and $labels.Count -lt 4) {
-                        $labels += $name.Substring(0, [Math]::Min(100,$name.Length))
+                    if ($name -match 'GitHub|GPTRefrash|snaphutaorp|ERR_|WebView2' -and $labels.Count -lt 4) {
+                        $label = $name.Substring(0, [Math]::Min(100,$name.Length))
+                        if ($labels -notcontains $label) { $labels += $label }
                     }
                     if ($Offline) {
                         if ($name -match 'GitHub could not load|GPTRefrash release notes|GPTRefrash . Release notes') { $observed = $true }
@@ -79,11 +94,12 @@ try {
     $saved = (Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json).$lastKey
     if (!$observed) {
         $web = Test-Path "$profile\WebView2"
-        throw "No matching release document. Windows $owned, WebView profile $web, version $saved, labels $($labels -join ' ')"
+        throw "No matching release document. Windows $owned, WebView profile $web, version $saved, local connections $attempts, labels $($labels -join ' ')"
     }
     if ($saved -ne '0.2.9.261226') { throw 'Missing first-launch version change' }
     if ($Offline) {
-        Write-Output "::notice::$Mode verified the bilingual retry page after a simulated GitHub connection failure"
+        if (!$attempts) { throw 'The simulated endpoint received no connections' }
+        Write-Output "::notice::$Mode verified the bilingual retry page after a simulated GitHub connection failure ($attempts local connections closed)"
     } else {
         Write-Output "::notice::$Mode verified GitHub release $expected in the real startup WebView2 window after upgrading from 0.2.8"
     }
@@ -92,5 +108,8 @@ try {
         $null = $process.CloseMainWindow()
         if (!$process.WaitForExit(5000)) { $process.Kill(); $null = $process.WaitForExit(5000) }
     }
-    if ($Offline) { Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue }
+    if ($Offline) {
+        $endpoint.Stop()
+        Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+    }
 }
