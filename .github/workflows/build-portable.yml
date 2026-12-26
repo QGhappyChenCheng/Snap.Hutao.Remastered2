@@ -3,45 +3,49 @@ on:
   push:
     branches: [build/portable-2.1.0]
 permissions:
-  contents: write
+  contents: read
 jobs:
   portable:
-    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered2'
+    if: github.repository_id == '1508607949'
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 80
     env:
-      ZIP_NAME: Snap.Hutao.Remastered-2.1.0-win-x64.zip
       EXE_NAME: Snap.Hutao.Remastered-2.1.0-Portable-win-x64.exe
-      REPO: QGhappyChenCheng/Snap.Hutao.Remastered2
-      RELEASE_ID: '494561960'
     steps:
-      - uses: actions/checkout@v7
+      # The v2.1.0 draft is gone. Rebuild the unsigned payload at the original tag's commit.
+      - name: Check out the archived application source
+        uses: actions/checkout@v7
         with:
+          ref: 4492c1e4ef71a4345fb964d612605af73c1f4c93
+          persist-credentials: false
+      - name: Check out the launcher from this build branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: wrapper
+          sparse-checkout: .github/portable
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11'
-      - name: Fetch exact verified build from the draft
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Rebuild and verify unsigned Native AOT payload
         shell: pwsh
         run: |
-          trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
-          $draft = gh api "repos/$env:REPO/releases/$env:RELEASE_ID" | ConvertFrom-Json
-          if (!$draft.draft -or $draft.tag_name -ne "v2.1.0" -or $draft.target_commitish -ne "4492c1e4ef71a4345fb964d612605af73c1f4c93") { throw 'Draft mismatch' }
-          $asset = $draft.assets | Where-Object name -eq $env:ZIP_NAME
-          if ($asset.digest -ne 'sha256:aad9ae042e7f2688891fdaa522dfa8587974c3fa608af24d34d8d826db982797') { throw "Unexpected payload digest" }
-          gh api "repos/$env:REPO/releases/assets/$($asset.id)" -H 'Accept: application/octet-stream' > $env:ZIP_NAME
-          if ($LASTEXITCODE -or "sha256:$((Get-FileHash $env:ZIP_NAME).Hash)" -ne $asset.digest) { throw 'Download failed integrity check' }
+          dotnet tool restore
+          if ($LASTEXITCODE) { throw 'Tool restore failed' }
+          dotnet cake publish_signpath.cake --target=BuildAndZip --publishAot=true
+          if ($LASTEXITCODE) { throw 'Native AOT build failed' }
+          $app = Join-Path $env:RUNNER_TEMP 'native'
+          Expand-Archive -LiteralPath src/output/Snap.Hutao.Remastered-2.1.0.0-unsigned.zip -DestinationPath $app
+          ./scripts/Test-NativePublish.ps1 -PublishDirectory $app
+          Copy-Item LICENSE "$app/LICENSE.txt"
       - name: Build single-file launcher with complete application
         shell: pwsh
         run: |
           trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
           $app = Join-Path $env:RUNNER_TEMP 'native'
-          [IO.Compression.ZipFile]::ExtractToDirectory("$PWD/$env:ZIP_NAME", $app)
-          ./scripts/Test-NativePublish.ps1 -PublishDirectory $app
-          Copy-Item "$app/Assets/Logo.ico" .github/portable/
-          dotnet publish .github/portable/Portable.csproj -c Release -r win-x64 -o bundled "-p:Payload=$app" -p:RestoreSources=https://api.nuget.org/v3/index.json
+          Copy-Item "$app/Assets/Logo.ico" wrapper/.github/portable/
+          dotnet publish wrapper/.github/portable/Portable.csproj -c Release -r win-x64 -o bundled "-p:Payload=$app" -p:RestoreSources=https://api.nuget.org/v3/index.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (@(Get-ChildItem bundled -File -Recurse).Count -ne 1) { throw 'Incomplete single-file build' }
           Move-Item bundled/Snap.Hutao.Portable.exe $env:EXE_NAME
@@ -66,6 +70,7 @@ jobs:
             if ((Get-FileHash -LiteralPath $actual).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw "Bundle mismatch $relative" }
           }
           if ($checked -ne 500) { throw "Expected 500 runtime files, found $checked" }
+          Write-Output "::notice::Verified $checked extracted application files against the rebuilt source payload"
           for ($i = 0; $i -lt 45; $i++) {
             Start-Sleep 1
             $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe[0].FullName -and $_.MainWindowHandle -ne 0 -and $_.Responding })
@@ -85,17 +90,19 @@ jobs:
           Write-Output "::notice::Window $($window.MainWindowTitle) is responding, isolated profile initialized"
           $null = $window.CloseMainWindow()
           if (!$window.WaitForExit(10000)) { $window.Kill() }
-      - name: Attach verified EXE and checksums to draft
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; exit 1 }
-          $draft = gh api "repos/$env:REPO/releases/$env:RELEASE_ID" | ConvertFrom-Json
-          if (!$draft.draft -or $draft.tag_name -ne "v2.1.0") { throw 'Draft mismatch' }
-          @($env:EXE_NAME, $env:ZIP_NAME) | ForEach-Object {
-            $hash = (Get-FileHash -LiteralPath $_).Hash.ToLowerInvariant()
-            Write-Output "$hash  $_"
-          } | Set-Content -Encoding ascii SHA256SUMS.txt
-          gh release upload v2.1.0 $env:EXE_NAME SHA256SUMS.txt
 
+      - name: Hash the verified EXE
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:EXE_NAME).Hash.ToLowerInvariant()
+          "$hash  $env:EXE_NAME" | Set-Content -Encoding ascii SHA256SUMS.txt
+          Write-Output "::notice::Historical launcher SHA-256 $hash"
+      - name: Keep the test bundle in Actions only
+        uses: actions/upload-artifact@v7
+        with:
+          name: legacy-portable-2.1.0-win-x64
+          path: |
+            ${{ env.EXE_NAME }}
+            SHA256SUMS.txt
+          retention-days: 7
+          if-no-files-found: error
