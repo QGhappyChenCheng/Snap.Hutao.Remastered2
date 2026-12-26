@@ -1,0 +1,67 @@
+name: Package 0.2.4.261226 for GPTRefrash
+on:
+  push:
+    branches: [release/0.2.4.261226]
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: .github/portable-024
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11'
+      - name: Receive encrypted, short-lived download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python build.py receive
+      - name: Prepare verified source snapshot
+        run: python build.py prepare
+      - name: Release tests and view model bindings
+        run: python build.py tests
+      - name: Build Windows x64 Native AOT and portable launcher
+        run: python build.py build
+      - name: Package and verify both archives with pinned offline resources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python build.py pack
+      - name: Test updater in Windows PowerShell 5.1
+        run: |
+          Push-Location package
+          $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
+          if ($LASTEXITCODE -or !$result.Contains('QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.4.261226')) { throw 'Current version or repository mismatch' }
+          Pop-Location
+      - name: Verify launcher and isolated profile
+        run: |
+          trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
+          $root = (Resolve-Path package).Path
+          $p = Start-Process "$root/Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
+          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw 'Launcher failed' }
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 1
+            $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding })
+            if ($windows.Count -gt 0 -and (Test-Path "$root/Snap.Hutao.Data")) { break }
+          }
+          if ($i -eq 60) { throw 'No responsive application window with isolated profile' }
+          Start-Sleep 5
+          $window = $windows[0]
+          $window.Refresh()
+          if ($window.HasExited -or !$window.Responding -or $window.MainWindowHandle -eq 0) { throw 'Application did not stay responsive' }
+          if (!$window.MainWindowTitle.Contains('0.2.4.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
+          Write-Output "::notice::Window $($window.MainWindowTitle) responsive with isolated profile"
+          $null = $window.CloseMainWindow()
+          if (!$window.WaitForExit(8000)) { $window.Kill() }
+      - name: Attach four verified assets to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python build.py upload
+

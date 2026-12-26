@@ -1,0 +1,172 @@
+import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request, zipfile
+from pathlib import Path
+repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+tag = 'v0.2.4.261226'
+api = 'repos/' + repo + '/releases/498018340'
+old = b'Snap.Hutao.Remastered-Archive'
+new = b'Snap.Hutao.Remastered-GPTRefrash'
+cmd = 'Update-Portable.cmd'
+exe = 'Snap.Hutao.Portable.exe'
+def sha(p):
+    with open(p,'rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+
+def draft():
+    obj=json.loads(subprocess.check_output(['gh','api',api]))
+    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='02d304f3a09f8999fb165c517a1f3075901e393e'
+    return obj
+
+def announce(body):
+    subprocess.run(['gh','api',api,'--silent','-X','PATCH','--input','-'],input=json.dumps({'body':body,'tag_name':tag,'draft':True}).encode(),check=True)
+
+def receive():
+    assert not draft()['assets']
+    subprocess.run(['openssl','req','-new','-newkey','rsa:3072','-nodes','-x509','-days','1','-subj','/CN=Release-'+os.environ['GITHUB_RUN_ID'],'-keyout','key.pem','-out','cert.pem'],check=True,stderr=subprocess.DEVNULL)
+    announce(Path('cert.pem').read_text())
+    for _ in range(80):
+        time.sleep(6)
+        body=draft()['body']
+        if body.startswith('CMS:'):
+            plain=subprocess.check_output(['openssl','cms','-decrypt','-binary','-inform','DER','-recip','cert.pem','-inkey','key.pem'],input=base64.b64decode(body[4:]))
+            Path('key.pem').unlink()
+            Path('input.json').write_bytes(plain)
+            announce('正在核验发布文件。')
+            return
+    raise TimeoutError('Waiting for release files')
+
+version = '0.2.4.261226'
+prev = '0.1.3.261225'
+base = 'Snap.Hutao.Remastered-{}-Portable-{}-win-x64.zip'
+source = Path(os.environ.get('RUNNER_TEMP', '.')) / 'gpt-src'
+bundle = Path('package').resolve()
+output = Path('release').resolve()
+
+def replace(path, a, b):
+    data = path.read_bytes()
+    if data.count(a) != 1:
+        raise ValueError(path.name)
+    path.write_bytes(data.replace(a, b))
+
+def prepare():
+    # The snapshot is consumed only on the ephemeral runner, outside the public checkout.
+    ticket = Path('input.json')
+    url = json.loads(ticket.read_bytes())['url']
+    ticket.unlink()
+    assert url.startswith('https://codeload.github.com/')
+    with urllib.request.urlopen(url, timeout=120) as src, open('source.zip','wb') as f:
+        shutil.copyfileobj(src, f, 1024*1024)
+    assert sha('source.zip') == 'd39aae7023e6123ebbd4f20252958a4f608589f3d065a939e2f03e498abb495c'
+    with zipfile.ZipFile('source.zip') as z:
+        assert z.comment == b'89b2d3ce6f22aa0e49a3cf3824c8ec9941267091'
+        temp = source.parent / 'snapshot'
+        z.extractall(temp)
+        (temp / z.namelist()[0]).rename(source)
+    Path('source.zip').unlink()
+    app = source / 'src/Snap.Hutao.Remastered/Snap.Hutao.Remastered'
+    launcher = source / '.github/portable'
+    numeric = lambda v: ', '.join(v.split('.')).encode()
+    for path in [app/'Core/HutaoRuntime.cs',launcher/'Program.cs']:
+        replace(path, numeric(prev), numeric(version))
+    replace(launcher/'Program.cs', prev.encode(), version.encode())
+    replace(launcher/'Program.cs', old, new)
+    replace(source/'scripts/Update-Portable.cmd', old, new)
+    assert sha(source/'scripts/Update-Portable.cmd') == '14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c'
+    proj = launcher / 'Portable.csproj'
+    short = version.rsplit('.',1)[0]
+    proj.write_bytes(proj.read_bytes().replace(prev.encode(),version.encode()).replace(b'0.1.3',short.encode()))
+    attrs = (f'<Version>{short}</Version><FileVersion>{short}.0</FileVersion>'
+             f'<InformationalVersion>{version}</InformationalVersion>'
+             '<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>')
+    replace(app/'Snap.Hutao.Remastered.csproj', b'<OutputType>WinExe</OutputType>', b'<OutputType>WinExe</OutputType>'+attrs.encode())
+    replace(app/'Package.appxmanifest', b'Version="2.1.0.0"', f'Version="{short}.0"'.encode())
+
+def run(*args, log='build.log'):
+    # Keep private compiler diagnostics off public workflow logs.
+    with open(source.parent/log,'wb') as f:
+        result = subprocess.run(args, cwd=source, env=dict(os.environ,GITHUB_WORKSPACE=str(source)),
+                                stdout=f,stderr=subprocess.STDOUT)
+    if result.returncode:
+        import re
+        errors = (source.parent/log).read_text(errors='replace')
+        codes = sorted(set(re.findall(r'\b(?:NETSDK|NU|CS|MSB|WMC|APPX|IL|LNK|PRI)\d{3,6}\b', errors)))
+        print('::error::Build step failed: '+str(args[0:2])+' '+str(codes))
+        raise RuntimeError(log)
+
+def tests():
+    import xml.etree.ElementTree as ET
+    results = source.parent/'results'
+    run('dotnet','test','src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test','-c','Release',
+        '--logger','trx;LogFileName=release.trx','--results-directory', str(results),
+        '--','RunConfiguration.TreatNoTestsAsError=true')
+    tests = ET.parse(results/'release.trx').findall('.//{*}UnitTestResult')
+    passed = sum(t.get('outcome')=='Passed' for t in tests)
+    skipped = sum(t.get('outcome')=='NotExecuted' for t in tests)
+    assert passed and passed+skipped==len(tests)
+    print(f'::notice::Release tests: total {len(tests)}, passed {passed}, not executed {skipped}')
+    run('pwsh','-NoProfile','-File','scripts/Test-ViewModelBindingDeclarations.ps1')
+
+def build():
+    run('dotnet','tool','restore')
+    run('dotnet','cake','publish_signpath.cake','--publishAot=true','--target=BuildAndZip')
+    run('pwsh','-NoProfile','-File','scripts/Test-XamlCollectionBoundaries.ps1','-GeneratedDirectory','src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/obj')
+    (archive,) = (source/'src/output').glob('*-unsigned.zip')
+    app = bundle/'App'
+    with zipfile.ZipFile(archive) as z:
+        for item in z.infolist():
+            if not item.filename.lower().endswith('.pdb'):
+                z.extract(item,app)
+    run('pwsh','-NoProfile','-File','scripts/Test-NativePublish.ps1','-PublishDirectory',str(app))
+    run('dotnet','publish','.github/portable/Portable.csproj','-c','Release','-r','win-x64','-o',str(bundle))
+    shutil.copyfile(source/'LICENSE',bundle/'LICENSE.txt')
+    for name in ['Prepare-OfflineContentDelivery.py',cmd]:
+        shutil.copyfile(source/'scripts'/name,bundle/name)
+    (bundle/'portable-version.txt').write_text(version,encoding='ascii')
+
+def pack():
+    output.mkdir()
+    name = base.format(prev,'Full')
+    subprocess.run(['gh','release','download','v'+prev,'-R',repo,'-p',name],check=True)
+    assert sha(name) == 'c78848e1d31ae852d55c5e73705f64b4960386b487bd247f2c9d6ac8cc3cde23'
+    with zipfile.ZipFile(name) as seed:
+        assert seed.read(cmd) == (bundle/cmd).read_bytes()
+        note = seed.read('README-PORTABLE.txt').decode('utf8').replace('Snap Hutao Remastered '+prev,'Snap Hutao Remastered GPTRefrash '+version)
+        note = note.replace('## '+prev+' 重点更新','## 沿用 '+prev+' 的功能')
+        note = note.replace('即使更新到 '+chr(96)+prev,'即使更新到 '+chr(96)+version)
+        note = note.replace('本便携版基于','本版由 GPTRefrash 重新构建，启动器和脚本均从本仓库检查更新。由 0.2.0 迁移时请先备份 Snap.Hutao.Data 并在新目录解压完整包。\r\n\r\n本便携版基于')
+        (bundle/'README-PORTABLE.txt').write_bytes(note.encode())
+        shutil.copyfile(bundle/cmd,output/cmd)
+        for kind, prefixes in [('Update',('App/FpsUnlocker/',)),('Full',('App/BundledMetadata/','App/BundledImages/'))]:
+            for member in seed.infolist():
+                if member.filename.startswith(prefixes):
+                    seed.extract(member,bundle)
+            if kind=='Full':
+                assert len(list((bundle/'App/BundledMetadata').rglob('*.hutaobin')))==15
+                assert (bundle/'App/BundledImages/manifest.json').is_file()
+            path = output/base.format(version,kind)
+            subprocess.run(['7z','a','-tzip','-mx=5',str(path),'.'],cwd=bundle,stdout=subprocess.DEVNULL,check=True)
+            assert path.stat().st_size < 2**31
+            with zipfile.ZipFile(path) as check:
+                assert check.testzip() is None and check.read(cmd)==seed.read(cmd)
+                assert check.read('portable-version.txt')==version.encode()
+                assert check.read(exe)==(bundle/exe).read_bytes()
+                assert ('App/BundledImages/manifest.json' in check.namelist())==(kind=='Full')
+                assert not any('Snap.Hutao.Data/' in s or '.sentry-native/' in s for s in check.namelist())
+                print(f'::notice::{kind}: {len(check.filelist)} entries validated')
+    sums = ''.join(sha(p)+'  '+p.name+'\r\n' for p in sorted(output.iterdir()))
+    (output/'SHA256SUMS.txt').write_bytes(sums.encode())
+
+def upload():
+    assert not draft()['assets']
+    files = list(output.iterdir())
+    assert len(files)==4
+    subprocess.run(['gh','release','upload',tag,'-R',repo,*map(str,files)],check=True)
+    assert {a['name']:a['digest'] for a in draft()['assets']}=={p.name:'sha256:'+sha(p) for p in files}
+
+if __name__ == '__main__':
+    try:
+        {fn.__name__:fn for fn in (receive,prepare,tests,build,pack,upload)}[sys.argv[1]]()
+    except Exception as error:
+        import traceback
+        print('::error::',sys.argv[1],type(error).__name__,[x.lineno for x in traceback.extract_tb(error.__traceback__) if x.filename.endswith('build.py')])
+        sys.exit(1)
+
