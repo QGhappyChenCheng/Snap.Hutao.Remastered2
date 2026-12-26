@@ -8,7 +8,7 @@ jobs:
   package:
     if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     defaults:
       run:
         shell: pwsh
@@ -28,8 +28,21 @@ jobs:
         run: python build.py prepare
       - name: Release tests and view model bindings
         run: python build.py tests
-      - name: Build Windows x64 Native AOT and portable launcher
-        run: python build.py build
+      - name: Restore Cake
+        run: python build.py tools
+      - name: Publish Native AOT x64 application
+        run: python build.py native
+      - name: Check XAML and unpackaged runtime
+        run: python build.py validate
+      - name: Publish portable launcher
+        run: python build.py launcher_files
+      - name: Keep verified binary output available for packaging retries
+        uses: actions/upload-artifact@v7
+        with:
+          name: GPTRefrash-0.2.4.261226-native
+          path: .github/portable-024/package/
+          if-no-files-found: error
+          retention-days: 1
       - name: Package and verify both archives with pinned offline resources
         env:
           GH_TOKEN: ${{ github.token }}

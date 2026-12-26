@@ -84,7 +84,7 @@ def run(*args, log='build.log'):
     # Keep private compiler diagnostics off public workflow logs.
     with open(source.parent/log,'wb') as f:
         result = subprocess.run(args, cwd=source, env=dict(os.environ,GITHUB_WORKSPACE=str(source)),
-                                stdout=f,stderr=subprocess.STDOUT)
+                                stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT)
     if result.returncode:
         import re
         errors = (source.parent/log).read_text(errors='replace')
@@ -105,9 +105,13 @@ def tests():
     print(f'::notice::Release tests: total {len(tests)}, passed {passed}, not executed {skipped}')
     run('pwsh','-NoProfile','-File','scripts/Test-ViewModelBindingDeclarations.ps1')
 
-def build():
+def tools():
     run('dotnet','tool','restore')
+
+def native():
     run('dotnet','cake','publish_signpath.cake','--publishAot=true','--target=BuildAndZip')
+
+def validate():
     run('pwsh','-NoProfile','-File','scripts/Test-XamlCollectionBoundaries.ps1','-GeneratedDirectory','src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/obj')
     (archive,) = (source/'src/output').glob('*-unsigned.zip')
     app = bundle/'App'
@@ -116,6 +120,8 @@ def build():
             if not item.filename.lower().endswith('.pdb'):
                 z.extract(item,app)
     run('pwsh','-NoProfile','-File','scripts/Test-NativePublish.ps1','-PublishDirectory',str(app))
+
+def launcher_files():
     run('dotnet','publish','.github/portable/Portable.csproj','-c','Release','-r','win-x64','-o',str(bundle))
     shutil.copyfile(source/'LICENSE',bundle/'LICENSE.txt')
     for name in ['Prepare-OfflineContentDelivery.py',cmd]:
@@ -164,7 +170,7 @@ def upload():
 
 if __name__ == '__main__':
     try:
-        {fn.__name__:fn for fn in (receive,prepare,tests,build,pack,upload)}[sys.argv[1]]()
+        {fn.__name__:fn for fn in (receive,prepare,tests,tools,native,validate,launcher_files,pack,upload)}[sys.argv[1]]()
     except Exception as error:
         import traceback
         print('::error::',sys.argv[1],type(error).__name__,[x.lineno for x in traceback.extract_tb(error.__traceback__) if x.filename.endswith('build.py')])
