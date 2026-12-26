@@ -85,37 +85,39 @@
                                         ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameUnlockFpsDescription}"
                                         Value="{x:Bind DataContext.LaunchOptions.TargetFps.Value, Mode=TwoWay}"/>
                                 </Grid>
-                                <Grid
+                                <ContentControl
                                     Grid.Row="3"
                                     Margin="16,0,16,16"
-                                    ColumnSpacing="16"
+                                    HorizontalContentAlignment="Stretch"
                                     IsEnabled="{x:Bind DataContext.LaunchOptions.IsSetTargetFrameRateEnabled.Value, Mode=OneWay}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition/>
-                                        <ColumnDefinition Width="200"/>
-                                    </Grid.ColumnDefinitions>
-                                    <wl:LiquidGlassToggleSwitch
-                                        Grid.Column="0"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.AutomationId="BackgroundFpsSwitch"
-                                        shuxcth:ControlMaterialState.IsManaged="True"
-                                        Header="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsToggleHeader}"
-                                        IsOn="{x:Bind DataContext.LaunchOptions.IsBackgroundFrameRateEnabled.Value, Mode=TwoWay}"
-                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsDescription}"/>
-                                    <NumberBox
-                                        Grid.Column="1"
-                                        Padding="10,8,6,6"
-                                        AutomationProperties.AutomationId="BackgroundFpsTarget"
-                                        essential:NumberBoxHelper.AcrylicWorkaround="True"
-                                        Header="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsHeader}"
-                                        IsEnabled="{x:Bind DataContext.LaunchOptions.IsBackgroundFrameRateEnabled.Value, Mode=OneWay}"
-                                        Maximum="240"
-                                        Minimum="10"
-                                        ValidationMode="InvalidInputOverwritten"
-                                        SpinButtonPlacementMode="Inline"
-                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsDescription}"
-                                        Value="{x:Bind DataContext.LaunchOptions.BackgroundTargetFps.Value, Mode=TwoWay}"/>
-                                </Grid>
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="200"/>
+                                        </Grid.ColumnDefinitions>
+                                        <wl:LiquidGlassToggleSwitch
+                                            Grid.Column="0"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.AutomationId="BackgroundFpsSwitch"
+                                            shuxcth:ControlMaterialState.IsManaged="True"
+                                            Header="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsToggleHeader}"
+                                            IsOn="{x:Bind DataContext.LaunchOptions.IsBackgroundFrameRateEnabled.Value, Mode=TwoWay}"
+                                            ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsDescription}"/>
+                                        <NumberBox
+                                            Grid.Column="1"
+                                            Padding="10,8,6,6"
+                                            AutomationProperties.AutomationId="BackgroundFpsTarget"
+                                            essential:NumberBoxHelper.AcrylicWorkaround="True"
+                                            Header="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsHeader}"
+                                            IsEnabled="{x:Bind DataContext.LaunchOptions.IsBackgroundFrameRateEnabled.Value, Mode=OneWay}"
+                                            Maximum="240"
+                                            Minimum="10"
+                                            ValidationMode="InvalidInputOverwritten"
+                                            SpinButtonPlacementMode="Inline"
+                                            ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsDescription}"
+                                            Value="{x:Bind DataContext.LaunchOptions.BackgroundTargetFps.Value, Mode=TwoWay}"/>
+                                    </Grid>
+                                </ContentControl>
                             </Grid>
                         </Border>
                         <TextBlock

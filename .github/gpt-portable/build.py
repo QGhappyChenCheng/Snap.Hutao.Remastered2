@@ -106,6 +106,12 @@ def run(*args, log='build.log'):
         errors = (source.parent/log).read_text(errors='replace')
         codes = sorted(set(re.findall(r'\b(?:NETSDK|NU|CS|MSB|WMC|APPX|IL|LNK|PRI)\d{3,6}\b', errors)))
         print('::error::Build step failed: '+str(args[0:2])+' '+str(codes))
+        # Only report locations of diagnostics in the release UI, never private logs.
+        errors_seen = set()
+        for location in re.finditer(r'(LaunchGamePage\.xaml|OverlayView\.xaml|LaunchOptions\.FrameRate\.cs|FrameRatePreference\.cs|LaunchGamePresetSettings\.FrameRate\.cs)\((\d+),\s*(\d+)\)[^\r\n]*?\b((?:WMC|CS)\d{3,6})\b', errors):
+            if location.groups() not in errors_seen and len(errors_seen) < 8:
+                errors_seen.add(location.groups())
+                print(f'::error::{location[4]} in {location[1]} at {location[2]},{location[3]}')
         raise RuntimeError(log)
 
 def tests():

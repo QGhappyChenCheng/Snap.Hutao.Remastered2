@@ -135,9 +135,11 @@ def change_overlay(overlay):
     group = old.replace('\n                    ' + gate, '')
     pos = group.index('                        <ToggleSplitButton', group.index('</ToggleSplitButton>'))
     rest = group.rindex('                    </StackPanel>')
-    replacement = (group[:pos] + '                        <StackPanel Orientation="Horizontal" Spacing="4"\n'
-                   '                            ' + gate + '>\n' + textwrap.indent(group[pos:rest], '    ')
-                   + '                        </StackPanel>\n' + group[rest:])
+    replacement = (group[:pos] + '                        <ContentControl VerticalContentAlignment="Stretch"\n'
+                   '                            ' + gate + '>\n'
+                   '                            <StackPanel Orientation="Horizontal" Spacing="4">\n'
+                   + textwrap.indent(group[pos:rest], '        ')
+                   + '                            </StackPanel>\n                        </ContentControl>\n' + group[rest:])
     edit(overlay, [(old, replacement)])
 
 
@@ -162,6 +164,10 @@ def change_labels(app):
 def check_gates(view):
     tree = ET.parse(view)
     parents = {c: p for p in tree.iter() for c in p}
+    # WinUI panels derive from FrameworkElement. Only Control exposes IsEnabled.
+    for node in tree.iter():
+        if node.tag.split('}')[-1] in ('Grid', 'StackPanel', 'Border'):
+            assert 'IsEnabled' not in node.attrib, (view.name, node.tag)
     def ancestry(node):
         while node is not None:
             yield node
