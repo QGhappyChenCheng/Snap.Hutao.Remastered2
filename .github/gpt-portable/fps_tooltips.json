@@ -1,0 +1,17 @@
+{
+  "SH.resx": "前台默认 120 FPS，可设置 10–240 FPS。实际帧率受设备性能、垂直同步和显卡驱动设置影响。",
+  "SH.zh-Hant.resx": "前景預設為 120 FPS，可設為 10–240 FPS。實際幀率受裝置效能、垂直同步和顯示卡驅動程式設定影響。",
+  "SH.en.resx": "The default foreground target is 120 FPS. Choose 10–240 FPS. Hardware performance, VSync and graphics driver settings can limit the actual frame rate.",
+  "SH.de.resx": "Im Vordergrund sind 120 FPS voreingestellt. Zulässig sind 10–240 FPS. Hardwareleistung, VSync und Grafikkartentreiber können die tatsächliche Bildrate begrenzen.",
+  "SH.es.resx": "El valor predeterminado en primer plano es de 120 FPS. Elige entre 10–240 FPS. El rendimiento del equipo, la sincronización vertical y el controlador gráfico pueden limitar la tasa real.",
+  "SH.fr.resx": "La cible par défaut au premier plan est de 120 FPS. La plage autorisée est de 10–240 FPS. Les performances du matériel, la synchronisation verticale et le pilote graphique peuvent limiter la fréquence réelle.",
+  "SH.id.resx": "Target bawaan saat game aktif adalah 120 FPS. Pilih dalam rentang 10–240 FPS. Performa perangkat, VSync, dan pengaturan driver grafis dapat membatasi laju bingkai aktual.",
+  "SH.it.resx": "Il valore predefinito in primo piano è 120 FPS. Puoi scegliere un valore nell’intervallo 10–240 FPS. Le prestazioni hardware, la sincronizzazione verticale e i driver grafici possono limitare la frequenza effettiva.",
+  "SH.ja.resx": "フォアグラウンドの初期値は 120 FPS です。設定範囲は 10–240 FPS です。実際のフレームレートは、機器の性能、垂直同期、グラフィックスドライバーの設定によって制限される場合があります。",
+  "SH.ko.resx": "게임이 활성화된 상태의 기본 목표는 120 FPS이며 10–240 FPS 범위에서 설정할 수 있습니다. 실제 프레임 속도는 기기 성능, 수직 동기화 및 그래픽 드라이버 설정에 따라 달라집니다.",
+  "SH.pt.resx": "A meta padrão em primeiro plano é de 120 FPS. Escolha um valor na faixa de 10–240 FPS. O desempenho do dispositivo, a sincronização vertical e o driver gráfico podem limitar a taxa real.",
+  "SH.ru.resx": "По умолчанию для активного окна задано 120 FPS. Допустимый диапазон — 10–240 FPS. Фактическую частоту кадров могут ограничивать производительность устройства, вертикальная синхронизация и настройки видеодрайвера.",
+  "SH.th.resx": "ค่าเริ่มต้นเมื่อหน้าต่างเกมทำงานอยู่คือ 120 FPS ตั้งค่าได้ในช่วง 10–240 FPS อัตราเฟรมจริงอาจถูกจำกัดโดยประสิทธิภาพของอุปกรณ์ การซิงค์แนวตั้ง และการตั้งค่าไดรเวอร์กราฟิก",
+  "SH.tr.resx": "Ön planda varsayılan hedef 120 FPS değeridir. 10–240 FPS aralığında bir değer seçin. Donanım performansı, dikey senkronizasyon ve grafik sürücüsü ayarları gerçek kare hızını sınırlayabilir.",
+  "SH.vi.resx": "Mục tiêu mặc định khi cửa sổ trò chơi đang hoạt động là 120 FPS. Phạm vi cài đặt là 10–240 FPS. Hiệu năng thiết bị, đồng bộ dọc và cài đặt trình điều khiển đồ họa có thể giới hạn tốc độ khung hình thực tế."
+}

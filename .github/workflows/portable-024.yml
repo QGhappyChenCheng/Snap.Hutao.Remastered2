@@ -1,7 +1,7 @@
-name: Package 0.2.4.261226 for GPTRefrash
+name: Package 0.2.5.261226 for GPTRefrash
 on:
   push:
-    branches: [release/0.2.4.261226]
+    branches: [release/0.2.5.261226]
 permissions:
   contents: write
 jobs:
@@ -12,7 +12,7 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: .github/portable-024
+        working-directory: .github/gpt-portable
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,6 +28,8 @@ jobs:
         run: python build.py prepare
       - name: Release tests and view model bindings
         run: python build.py tests
+      - name: Verify updater integrity checks and data retention offline
+        run: ./Test-PortableUpdate.ps1
       - name: Restore Cake
         run: python build.py tools
       - name: Publish Native AOT x64 application
@@ -39,8 +41,8 @@ jobs:
       - name: Keep verified binary output available for packaging retries
         uses: actions/upload-artifact@v7
         with:
-          name: GPTRefrash-0.2.4.261226-native
-          path: .github/portable-024/package/
+          name: GPTRefrash-0.2.5.261226-native
+          path: .github/gpt-portable/package/
           if-no-files-found: error
           retention-days: 1
       - name: Package and verify both archives with pinned offline resources
@@ -51,7 +53,7 @@ jobs:
         run: |
           Push-Location package
           $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-          if ($LASTEXITCODE -or !$result.Contains('QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.4.261226')) { throw 'Current version or repository mismatch' }
+          if ($LASTEXITCODE -or !$result.Contains('QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.5.261226')) { throw 'Current version or repository mismatch' }
           Pop-Location
       - name: Verify launcher and isolated profile
         run: |
@@ -69,7 +71,7 @@ jobs:
           $window = $windows[0]
           $window.Refresh()
           if ($window.HasExited -or !$window.Responding -or $window.MainWindowHandle -eq 0) { throw 'Application did not stay responsive' }
-          if (!$window.MainWindowTitle.Contains('0.2.4.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
+          if (!$window.MainWindowTitle.Contains('0.2.5.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
           Write-Output "::notice::Window $($window.MainWindowTitle) responsive with isolated profile"
           $null = $window.CloseMainWindow()
           if (!$window.WaitForExit(8000)) { $window.Kill() }

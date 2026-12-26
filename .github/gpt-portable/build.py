@@ -1,8 +1,8 @@
 import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
-tag = 'v0.2.4.261226'
-api = 'repos/' + repo + '/releases/498018340'
+tag = 'v0.2.5.261226'
+api = 'repos/' + repo + '/releases/498065024'
 old = b'Snap.Hutao.Remastered-Archive'
 new = b'Snap.Hutao.Remastered-GPTRefrash'
 cmd = 'Update-Portable.cmd'
@@ -34,7 +34,7 @@ def receive():
             return
     raise TimeoutError('Waiting for release files')
 
-version = '0.2.4.261226'
+version = '0.2.5.261226'
 prev = '0.1.3.261225'
 base = 'Snap.Hutao.Remastered-{}-Portable-{}-win-x64.zip'
 source = Path(os.environ.get('RUNNER_TEMP', '.')) / 'gpt-src'
@@ -69,8 +69,10 @@ def prepare():
         replace(path, numeric(prev), numeric(version))
     replace(launcher/'Program.cs', prev.encode(), version.encode())
     replace(launcher/'Program.cs', old, new)
-    replace(source/'scripts/Update-Portable.cmd', old, new)
-    assert sha(source/'scripts/Update-Portable.cmd') == '14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c'
+    # Use the same updater inside the two ZIPs and as a standalone download.
+    updater = Path(__file__).with_name(cmd).read_text(encoding='utf-8')
+    assert repo.split('/')[-1] in updater and 'Merge-LocalContentDelivery' not in updater
+    (source/'scripts'/cmd).write_bytes(updater.replace('\n', '\r\n').encode('utf-8'))
     proj = launcher / 'Portable.csproj'
     short = version.rsplit('.',1)[0]
     proj.write_bytes(proj.read_bytes().replace(prev.encode(),version.encode()).replace(b'0.1.3',short.encode()))
@@ -79,6 +81,8 @@ def prepare():
              '<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>')
     replace(app/'Snap.Hutao.Remastered.csproj', b'<OutputType>WinExe</OutputType>', b'<OutputType>WinExe</OutputType>'+attrs.encode())
     replace(app/'Package.appxmanifest', b'Version="2.1.0.0"', f'Version="{short}.0"'.encode())
+    import fps_settings
+    fps_settings.apply(app)
 
 def run(*args, log='build.log'):
     # Keep private compiler diagnostics off public workflow logs.
@@ -102,6 +106,11 @@ def tests():
     passed = sum(t.get('outcome')=='Passed' for t in tests)
     skipped = sum(t.get('outcome')=='NotExecuted' for t in tests)
     assert passed and passed+skipped==len(tests)
+    fps_cases = [t for t in tests if any(key in t.get('testName', '') for key in
+        ('MissingPresetMembersMatchFreshProfile', 'ExistingPresetKeepsValidChoices',
+         'LegacyPresetIsBoundedBeforeApplicationAndResave', 'FpsOnlyConfigurationDoesNotRequireLegacyIslandInjection',
+         'FinalStateAlsoBoundsBothTargets', 'InvalidSettingsUseTheirOwnDefault'))]
+    assert len(fps_cases) >= 6 and all(t.get('outcome')=='Passed' for t in fps_cases)
     print(f'::notice::Release tests: total {len(tests)}, passed {passed}, not executed {skipped}')
     run('pwsh','-NoProfile','-File','scripts/Test-ViewModelBindingDeclarations.ps1')
 
@@ -134,12 +143,9 @@ def pack():
     subprocess.run(['gh','release','download','v'+prev,'-R',repo,'-p',name],check=True)
     assert sha(name) == 'c78848e1d31ae852d55c5e73705f64b4960386b487bd247f2c9d6ac8cc3cde23'
     with zipfile.ZipFile(name) as seed:
-        assert seed.read(cmd) == (bundle/cmd).read_bytes()
-        note = seed.read('README-PORTABLE.txt').decode('utf8').replace('Snap Hutao Remastered '+prev,'Snap Hutao Remastered GPTRefrash '+version)
-        note = note.replace('## '+prev+' 重点更新','## 沿用 '+prev+' 的功能')
-        note = note.replace('即使更新到 '+chr(96)+prev,'即使更新到 '+chr(96)+version)
-        note = note.replace('本便携版基于','本版由 GPTRefrash 重新构建，启动器和脚本均从本仓库检查更新。由 0.2.0 迁移时请先备份 Snap.Hutao.Data 并在新目录解压完整包。\r\n\r\n本便携版基于')
-        (bundle/'README-PORTABLE.txt').write_bytes(note.encode())
+        note = Path('README-PORTABLE.txt').read_text(encoding='utf-8')
+        assert version in note and '120 FPS' in note and '10–240 FPS' in note
+        (bundle/'README-PORTABLE.txt').write_bytes(note.replace('\n', '\r\n').encode('utf-8'))
         shutil.copyfile(bundle/cmd,output/cmd)
         for kind, prefixes in [('Update',('App/FpsUnlocker/',)),('Full',('App/BundledMetadata/','App/BundledImages/'))]:
             for member in seed.infolist():
@@ -152,8 +158,19 @@ def pack():
             subprocess.run(['7z','a','-tzip','-mx=5',str(path),'.'],cwd=bundle,stdout=subprocess.DEVNULL,check=True)
             assert path.stat().st_size < 2**31
             with zipfile.ZipFile(path) as check:
-                assert check.testzip() is None and check.read(cmd)==seed.read(cmd)
+                assert check.testzip() is None and check.read(cmd)==(output/cmd).read_bytes()
                 assert check.read('portable-version.txt')==version.encode()
+                # Never ship the legacy runtime in either archive. The existing
+                # standalone component and its license must match the pinned release.
+                from pathlib import PurePosixPath
+                for entry in check.namelist():
+                    leaf = PurePosixPath(entry).name.lower()
+                    assert not leaf.endswith('fulltrust.exe')
+                    assert not ('unlockerisland_' in leaf and leaf.endswith('.dll'))
+                    assert 'snap.contentdelivery' not in entry.lower().split('/')
+                for part in ('Snap.Hutao.FpsUnlocker.exe','UnlockerStub.dll','LICENSE-genshin-fps-unlock.txt'):
+                    name_in_zip = 'App/FpsUnlocker/' + part
+                    assert check.read(name_in_zip) == seed.read(name_in_zip)
                 assert check.read(exe)==(bundle/exe).read_bytes()
                 assert ('App/BundledImages/manifest.json' in check.namelist())==(kind=='Full')
                 assert not any('Snap.Hutao.Data/' in s or '.sentry-native/' in s for s in check.namelist())
