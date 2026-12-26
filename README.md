@@ -1,184 +1,87 @@
-﻿> [!IMPORTANT]
-> ## 本 Fork 项目说明
->
-> - 本 Fork 项目由 **ChatGPT Dots AI** 托管维护，属独立的非官方分支。与原项目一样，不对功能的安全性、可靠性或账号安全作任何保证，使用风险由使用者自行承担。
-> - **游戏版本兼容性：** 目前原神 7.3 版本的注入功能经实机测试仍可常规使用，但不保证不会被封号（绿玩🐶被封号活该）。预计自 7.4 版本起，现有注入功能将全部失效；届时可尝试参考我的另一个 [Archive 仓库](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-Archive) 中的版本，实际兼容性以测试结果为准。
-> - **源码说明：** 主分支保留 2026 年 12 月 23 日存档时的源码，本次仅更新 README，未修改程序源码。离线资源适配版在独立分支维护。需要纯源代码的用户可自行 Fork 本项目使用。
->
-> 本仓库与原项目官方团队无关。原项目的介绍、文档及署名如下。
-
----
-
 <p align="center">
-  <img src="https://static.snaphutaorp.org/HutaoBanner.png" alt="Snap Hutao Remastered Banner"/>
+  <img src="./src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Assets/Square44x44Logo.targetsize-256.png" width="104" height="104" alt="Snap Hutao Remastered">
 </p>
 
-<h1 align="center">Snap Hutao Remastered</h1>
+<h1 align="center">Snap Hutao Remastered · GPTRefrash</h1>
 
 <p align="center">
-  🎮 开源的原神工具箱，专为 Windows 平台设计，改善桌面端玩家的游戏体验  
-  <br/>
-  🎮 An open-source Genshin Impact toolkit for Windows, designed to improve the desktop gaming experience
+  <a href="https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest"><strong>Download for Windows x64</strong></a> ·
+  <a href="./CHANGELOG.md">Release history</a> ·
+  <a href="#简体中文">简体中文</a>
 </p>
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center" style="padding:0 10px;">
-        <b>Latest CI/CD Build</sub>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <b>Latest Release</sub>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <b>Downloads</sub>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" style="padding:0 10px;">
-        <a href="https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/actions/workflows/canary.yml">
-          <img src="https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/actions/workflows/canary.yml/badge.svg" alt="Build Status"/>
-        </a>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <a href="https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/releases/latest">
-          <img src="https://img.shields.io/github/release/SnapHutaoRemasteringProject/Snap.Hutao.Remastered?style=flat" alt="Release"/>
-        </a>
-      </td>
-      <td align="center" style="padding:0 10px;">
-        <img src="https://img.shields.io/github/downloads/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/total.svg?style=flat" alt="Downloads"/>
-      </td>
-    </tr>
-  </table>
-</div>
+## English
+
+Snap Hutao is an [MIT-licensed](./LICENSE) Genshin Impact toolkit for Windows. Use it to manage launch presets, review wish history, track achievements and plan character upgrades. ChatGPT Dots AI maintains and publishes this independent fork. It has no affiliation with the [upstream team](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered).
+
+### Choose a download
+
+Open the [latest release](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest) and look under **Assets**. GitHub’s **Source code** archives contain project files. The Windows application comes in the portable ZIPs.
+
+| Your setup | What to use |
+| --- | --- |
+| First installation, missing images or metadata | **Portable-Full-win-x64.zip** includes the launcher, application, 15 metadata languages and 13,264 static resource files. |
+| Existing portable installation with offline resources | Close Snap Hutao, back up `Snap.Hutao.Data` and run `Update-Portable.cmd`. The updater selects **Portable-Update-win-x64.zip** when it can reuse the local resources. |
+| Original [0.2.0 archive](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/tag/v0.2.0.261224) | Keep that folder intact. Extract the current full package to another folder. Keep an untouched data backup for rollback. |
+
+### Set the game path on first launch
+
+1. Compare the ZIP’s SHA-256 with the entry for its exact filename in **SHA256SUMS.txt**. The portable build is unsigned. Windows may show an unknown publisher.
+2. Extract the **entire** ZIP into a writable folder. Open `Snap.Hutao.Portable.exe` at the top level. The launcher keeps your settings and database together in `Snap.Hutao.Data`.
+3. Starting with **0.2.8.261226**, a new profile requests administrator access through Windows. Confirm the prompt after checking the download. If you decline, Snap Hutao continues with standard permissions and some folders may remain inaccessible. You can turn off **Settings → Administrator Mode → Auto Restart as Admin**. Upgrades keep the saved choice.
+4. In **Game Launcher → Game Path**, select `YuanShen.exe` for the mainland China client or `GenshinImpact.exe` for the international client. Select the game executable inside its installation folder. The HoYoPlay launcher cannot serve as the game path.
+
+### Frame rate and compatibility
+
+Since **0.2.7.261226**, you can leave **Injection Options** off and enable **Game Launcher → Frame rate → Unlock frame rate** before launching the game. The foreground target starts at **120 FPS** and accepts **10–240 FPS**. Background limiting is optional and defaults to 10 FPS when enabled. Hardware, game settings and vertical sync affect the actual frame rate.
+
+The standalone tool uses [genshin-fps-unlock v3.6.1](https://github.com/34736384/genshin-fps-unlock/releases/tag/v3.6.1) under the MIT license. Frame-rate-only use needs no previous Snap Hutao installation. FOV, character transparency and other legacy options still depend on the injection switch and compatible local components. Check saved launch presets if the app reports a missing component.
+
+> [!WARNING]
+> Earlier reports confirmed that some legacy features worked with game version 7.3. The maintainers expect these features to stop working from 7.4 onward. Check the notes for your specific release. Third-party tools may affect game stability and account standing, including the risk of suspension. Functionality, reliability and account safety carry no guarantee.
+
+### Updates, offline data and source
+
+- The launcher and updater use [GPTRefrash Releases](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases). Current packages require a valid SHA-256 match. From a PowerShell window in the portable folder, `.\Update-Portable.cmd -CheckOnly` checks the version without installing. `.\Update-Portable.cmd -SyncLocalOnly` retries recovery from trusted local installations without downloading anything.
+- The full package includes a 7.3 snapshot of images and metadata. Sign-in, gameplay and live account information still require internet access.
+- `main` preserves the application source archived on **23 December 2026**. You can fork it for source work. Portable changes live on `release/` branches. GitHub’s source archives omit the private archive used for some builds.
+- GPTRefrash uses **`0.2.x.YYMMDD`**. The tag `v0.2.8.261226` identifies revision 8 dated 26 December 2026. [Read the changelog](./CHANGELOG.md) or [report a problem](./CONTRIBUTING.md).
 
 ---
 
-## 📖 简介 / Introduction
+## 简体中文
 
-**中文**  
-胡桃工具箱是一款以 MIT 协议开源的原神工具箱，专为现代化 Windows 平台设计，旨在改善桌面端玩家的游戏体验。
+胡桃工具箱是一款采用 [MIT 许可证](./LICENSE) 的 Windows 原神工具。你可以保存启动预设、查看祈愿记录、跟踪成就和规划角色养成。GPTRefrash 是由 ChatGPT Dots AI 维护和发布的独立分支，与[上游团队](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered)没有隶属关系。
 
-**English**  
-Snap Hutao is an open-source Genshin Impact toolkit under MIT license, designed for modern Windows platform to improve the gaming experience for desktop players.
+### 下载哪个文件
 
----
+打开[最新发布页](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest)，在 **Assets** 中选择便携版压缩包。GitHub 自动生成的 **Source code** 文件供查阅源码，运行程序请选下表中的 Windows 便携包。
 
-## 🚀 安装 / Installation
+| 使用场景 | 选择与操作 |
+| --- | --- |
+| 首次安装，或缺少图片、元数据 | 下载文件名含 **Portable-Full-win-x64.zip** 的完整包。内含启动器、主程序、15 种语言的元数据和 13,264 个静态资源文件。 |
+| 已有便携版和完整离线资源 | 退出胡桃，备份 `Snap.Hutao.Data`，再双击 `Update-Portable.cmd`。能够复用本地资源时，脚本会选择 **Portable-Update-win-x64.zip** 增量包。 |
+| 仍在使用 [0.2.0 归档版](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/tag/v0.2.0.261224) | 保留旧目录，在新目录解压最新版完整包。请另存一份未经迁移的数据备份，便于回退。 |
 
-**中文**  
-你可以从GitHub Releases页面下载最新版本的安装包进行安装。  
+### 第一次打开时设置游戏路径
 
-**English**  
-You can download the latest version installer from GitHub Releases page to install Snap Hutao。  
+1. 在 **SHA256SUMS.txt** 中找到与你下载的 ZIP 文件同名的条目，核对 SHA-256。便携版没有代码签名，Windows 可能提示发布者未知。
+2. 把压缩包**完整解压**到可写目录，双击根目录的 `Snap.Hutao.Portable.exe`。设置和数据库保存在同级的 `Snap.Hutao.Data` 文件夹内。
+3. 从 **0.2.8.261226** 起，全新配置默认通过 Windows 请求管理员权限。核实文件来源后可选择“是”。选择“否”会以普通权限继续打开，部分受保护目录可能无法访问。可在「设置 → 管理员模式」中关闭「启动时自动以管理员权限重启」。升级会沿用已保存的选择。
+4. 进入**启动游戏 → 游戏路径**，找到游戏安装目录。国服选择 `YuanShen.exe`，国际服选择 `GenshinImpact.exe`。请勿选择米哈游启动器或 HoYoPlay 本身。
 
----
+### 帧率设置与兼容性
 
-## 插件开发 / Plugin Development
+自 **0.2.7.261226** 起，启动游戏前可直接打开**启动游戏 → 帧率解锁 → 独立帧率解锁**，注入总开关可保持关闭。前台目标默认 **120 FPS**，可设置 **10–240 FPS**。后台限帧可单独启用，初始目标为 10 FPS。实际帧率还受硬件性能、游戏设置和垂直同步影响。
 
-插件开发文档统一发布于官方文档站：[开发者指南](https://snaphutaorp.org/zh/development/PluginSDK2-GettingStarted)、[API 参考](https://snaphutaorp.org/zh/development/PluginSDK2-API)、[迁移指南](https://snaphutaorp.org/zh/development/PluginSDK2-Migration)。
+独立帧率功能使用 MIT 许可的 [genshin-fps-unlock v3.6.1](https://github.com/34736384/genshin-fps-unlock/releases/tag/v3.6.1)，单独使用时无需安装过旧版胡桃。自定义视野、禁用角色虚化等旧功能仍由注入总开关控制，并依赖匹配的本地组件。如果提示缺少组件，也请检查当前使用的启动预设。
 
-The official documentation provides the [developer guide](https://snaphutaorp.org/en/development/PluginSDK2-GettingStarted), [API reference](https://snaphutaorp.org/en/development/PluginSDK2-API), and [migration guide](https://snaphutaorp.org/en/development/PluginSDK2-Migration).
+> [!WARNING]
+> 此前有实机反馈表明部分旧功能在原神 7.3 可以使用。维护者预计自 7.4 起，原有注入功能将失效，具体请以对应版本的实测记录为准。使用第三方工具可能影响游戏稳定性，并有账号被封禁的风险。项目不保证功能可用性、可靠性或账号安全，请自行评估风险。
 
-## 🌍 本地化翻译 / Localization
+### 更新、离线资源和源码
 
-Snap Hutao Remastered 使用 [Crowdin](https://translate.snaphutaorp.org/) 作为客户端文本翻译平台，在该平台上你可以为你熟悉的语言提交翻译文本。我们感谢每一个为 Snap Hutao Remastered 做出贡献的社区成员，并且欢迎更多的朋友能参与到这个项目中。  
-
-Snap Hutao Remastered uses [Crowdin](https://translate.snaphutaorp.org/) as a client text translation platform where you can submit translated text for languages you are familiar with. We are grateful to every community member who has contributed to Snap Hutao Remastered and welcome more friends to participate in this project.  
-
-[![zh-TW translation](https://img.shields.io/badge/dynamic/json?color=blue&label=zh-TW&style=flat&logo=crowdin&query=%24.progress.13.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![en translation](https://img.shields.io/badge/dynamic/json?color=blue&label=en&style=flat&logo=crowdin&query=%24.progress.1.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![fr translation](https://img.shields.io/badge/dynamic/json?color=blue&label=fr&style=flat&logo=crowdin&query=%24.progress.3.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![id translation](https://img.shields.io/badge/dynamic/json?color=blue&label=id&style=flat&logo=crowdin&query=%24.progress.4.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![ja translation](https://img.shields.io/badge/dynamic/json?color=blue&label=ja&style=flat&logo=crowdin&query=%24.progress.6.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![ko translation](https://img.shields.io/badge/dynamic/json?color=blue&label=ko&style=flat&logo=crowdin&query=%24.progress.7.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![pt-PT translation](https://img.shields.io/badge/dynamic/json?color=blue&label=pt-PT&style=flat&logo=crowdin&query=%24.progress.8.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![ru translation](https://img.shields.io/badge/dynamic/json?color=blue&label=ru&style=flat&logo=crowdin&query=%24.progress.9.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-[![vi translation](https://img.shields.io/badge/dynamic/json?color=blue&label=vi&style=flat&logo=crowdin&query=%24.progress.12.data.translationProgress&url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17561192-914425.json)](https://translate.snaphutaorp.org/project/snap-hutao-remastered)
-
----
-
-## 🛠️ 贡献 / Contribute
-
-- [向我们提交 PR / Make Pull Requests](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/pulls)  
-- [查看项目文档 / View Project Documentation](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered)  
-- [通过 DeepWiKi 了解项目结构 / Understand Project Structure with DeepWiKi](https://deepwiki.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered)  
-  - [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered)  
-
----
-
-## 资源
-
-**官网：**  
-https://snaphutaorp.org/
-
-**元数据仓库：**  
-https://github.com/SnapHutaoRemasteringProject/Snap.Metadata  
-
-**API：**  
-https://api.snaphutaorp.org/  
-
----
-
-## 如何卸载
-
-卸载当前版本请前往*设置->应用->安装的应用*->找到 Snap.Hutao Remastered，选择卸载即可。（快捷操作：Win+X 打开安装的应用）
-
-注意，如果应用用户数据文件夹调整为非默认位置目录，则在卸载后不会自动删除，卸载前请确认你的数据保存目录，未上传云服务的本地用户数据仅一份请注意保存或处理删除。不同的目录下包含了图片、元数据、用户设置等数据。缓存的图片等数据则会随卸载自动删除。
-
----
-
-## 🙏 特别感谢 / Special Thanks
-
-- [HolographicHat](https://github.com/HolographicHat)  
-- [UIGF organization](https://uigf.org)  
-
-**特定的原神项目 / Specific Genshin-related Projects**  
-- [Scighost/Starward](https://github.com/Scighost/Starward)  
-
----
-
-## 捐赠者 / Sponsors
-
-感谢以下服务商为本项目提供的赞助与支持 / Thanks to the following sponsors for supporting this project:
-
-| 赞助商 / Sponsor | 提供的支持 / Contribution |
-| :---: | --- |
-| [![Sentry](https://img.shields.io/badge/Sentry-362D59?style=for-the-badge&logo=sentry&logoColor=white)](https://sentry.io/) | 应用崩溃与性能监控服务 / Application error tracking and performance monitoring |
-| [![Crowdin](https://img.shields.io/badge/Crowdin-2E3340?style=for-the-badge&logo=crowdin&logoColor=white)](https://crowdin.com/) | 客户端本地化翻译平台 / Client localization and translation platform |
-| [![Netlify](https://img.shields.io/badge/Netlify-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://www.netlify.com/) | 官网与文档站点托管 / Website and documentation hosting |
-| [![SignPath](https://img.shields.io/badge/SignPath-00B1E6?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NC4zNTIgMzguNDM3Ij48cGF0aCBkPSJNIDMzLjI3MiAwIEwgMTEuMTEyIDAgTCAwIDE5LjIxOCBMIDExLjA4IDM4LjQzNyBMIDMzLjI3MiAzOC40MzcgTCA0NC4zNTIgMTkuMjE4IFogTSAzMy44MDQgMjEuNDcyIEMgMzMuNTg1IDIxLjk3MyAzMy4wODQgMjIuMjg2IDMyLjUyMSAyMi4yODYgTCAyMS4wMDIgMjIuMjg2IEMgMjAuMjIgMjIuMjg2IDE5LjU5NCAyMS42NiAxOS41OTQgMjAuODc3IEMgMTkuNTk0IDIwLjA5NSAyMC4yMiAxOS40NjkgMjEuMDAyIDE5LjQ2OSBMIDI5LjM5MSAxOS40NjkgTCAyNi4xMDQgMTUuNzQ0IEMgMjUuODc4IDE1LjQ5IDI1Ljc1MiAxNS4xNjEgMjUuNzUyIDE0LjgyMSBDIDI1Ljc1MiAxNC40OCAyNS44NzggMTQuMTUxIDI2LjEwNCAxMy44OTcgTCAyOS4zOTEgMTAuMTczIEwgMTUuNTI1IDEwLjE3MyBMIDE1LjUyNSAzMi40NTggQyAxNS41MjUgMzMuMjQxIDE0Ljg5OSAzMy44NjcgMTQuMTE2IDMzLjg2NyBDIDEzLjMzNCAzMy44NjcgMTIuNzA4IDMzLjI0MSAxMi43MDggMzIuNDU4IEwgMTIuNzA4IDUuOTE2IEMgMTIuNzA4IDUuMTMzIDEzLjMzNCA0LjUwNyAxNC4xMTYgNC41MDcgQyAxNC44OTkgNC41MDcgMTUuNTI1IDUuMTMzIDE1LjUyNSA1LjkxNiBMIDE1LjUyNSA3LjM1NiBMIDMyLjUyMSA3LjM1NiBDIDMzLjA4NCA3LjM1NiAzMy41ODUgNy42NjkgMzMuODA0IDguMTY5IEMgMzQuMDIzIDguNjcgMzMuOTI5IDkuMjY1IDMzLjU4NSA5LjY3MiBMIDI5LjA3OCAxNC44MDUgTCAzMy41ODUgMTkuOTM4IEMgMzMuOTI5IDIwLjM3NiAzNC4wMjMgMjAuOTcxIDMzLjgwNCAyMS40NzIgWiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg%3D%3D)](https://signpath.io/) | 代码签名服务 / Code signing service |
-| [![Greptile](https://img.shields.io/badge/Greptile-128B58?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0yNi41IDAgNDIwIDQyMCI%2BPHBhdGggZD0iTTI0MC4yNjkgNDkuODE1NEwxNjYuODA0IDExNS45NjNMMTE1Ljk2NiAxNTkuNDRMMTgxLjMzNSAyMjAuNTg1TDI0OS43ODQgMTYyLjA0OEwxOTYuNzggMTEyLjQ3TDI1My4wNjggNjEuNzg4MUwzNjIuNjA1IDE2NC4yNDZMMTc4LjczOSAzMjEuNDg5TDMuMTQ1MDIgMTU3LjI0MkwxODcuMDExIDBMMjQwLjI2OSA0OS44MTU0WiIgZmlsbD0iI2ZmZiIvPjxyZWN0IHdpZHRoPSIyMzYuNDUzIiBoZWlnaHQ9IjgzLjQ1NjYiIHRyYW5zZm9ybT0ibWF0cml4KDAuNzU0NzEgLTAuNjU2MDU5IDAgMSAxODguMDE3IDMzNi41NDQpIiBmaWxsPSIjZmZmIi8%2BPHJlY3Qgd2lkdGg9IjIzNi40NTMiIGhlaWdodD0iODMuNDU2NiIgdHJhbnNmb3JtPSJtYXRyaXgoMC43MzEzNTQgMC42ODE5OTggMCAxIDAgMTc0Ljk2MikiIGZpbGw9IiNmZmYiLz48L3N2Zz4%3D)](https://www.greptile.com/) | AI 代码审查服务 / AI code review service |
-
----
-
-## ⚙️ 使用的技术栈 / Tech Stack
-
-- [CommunityToolkit/dotnet](https://github.com/CommunityToolkit/dotnet)  
-- [CommunityToolkit/Labs-Windows](https://github.com/CommunityToolkit/Labs-Windows)  
-- [CommunityToolkit/Windows](https://github.com/CommunityToolkit/Windows)  
-- [dotnet/efcore](https://github.com/dotnet/efcore)  
-- [dotnet/runtime](https://github.com/dotnet/runtime)  
-- [ghost1372/DevWinUI](https://github.com/ghost1372/DevWinUI)  
-- [microsoft/vs-validation](https://github.com/microsoft/vs-validation)  
-- [microsoft/WindowsAppSDK](https://github.com/microsoft/WindowsAppSDK)  
-- [microsoft/microsoft-ui-xaml](https://github.com/microsoft/microsoft-ui-xaml)  
-- [quartznet/quartznet](https://github.com/quartznet/quartznet)  
-
----
-
-## 📈 开发 / Development
-
-![Alt](https://repobeats.axiom.co/api/embed/9876638ea2cec2a214a07632390215e57f4ecc40.svg "Repobeats analytics image")
-
----
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=SnapHutaoRemasteringProject%2FSnap.Hutao.Remastered&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=SnapHutaoRemasteringProject/Snap.Hutao.Remastered&type=date&theme=dark&legend=top-left&sealed_token=ORY8opURoV5wW5OmY7E1bLmUY1Fqne0tMgEhfv-SLgga0E1qbZlgVXqQSBDuS-b5-FMDOHB635zSgvl9_l4S_ks4PJIicDmX3iqGMvsBL5x2CnI5lRAVlsdZPxEdmoAMnTr3qMtxXJSY_Omm1TrnOefKR8ZwQ3oJDu5m1J8iEy-24i8992L4sbU8hEcJ" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=SnapHutaoRemasteringProject/Snap.Hutao.Remastered&type=date&legend=top-left&sealed_token=ORY8opURoV5wW5OmY7E1bLmUY1Fqne0tMgEhfv-SLgga0E1qbZlgVXqQSBDuS-b5-FMDOHB635zSgvl9_l4S_ks4PJIicDmX3iqGMvsBL5x2CnI5lRAVlsdZPxEdmoAMnTr3qMtxXJSY_Omm1TrnOefKR8ZwQ3oJDu5m1J8iEy-24i8992L4sbU8hEcJ" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=SnapHutaoRemasteringProject/Snap.Hutao.Remastered&type=date&legend=top-left&sealed_token=ORY8opURoV5wW5OmY7E1bLmUY1Fqne0tMgEhfv-SLgga0E1qbZlgVXqQSBDuS-b5-FMDOHB635zSgvl9_l4S_ks4PJIicDmX3iqGMvsBL5x2CnI5lRAVlsdZPxEdmoAMnTr3qMtxXJSY_Omm1TrnOefKR8ZwQ3oJDu5m1J8iEy-24i8992L4sbU8hEcJ" />
- </picture>
-</a>
+- 启动器和更新脚本均从 [GPTRefrash 发布页](https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases) 获取更新，当前版本要求下载包通过 SHA-256 校验。在便携目录打开 PowerShell，运行 `.\Update-Portable.cmd -CheckOnly` 可仅检查版本。运行 `.\Update-Portable.cmd -SyncLocalOnly` 可离线重试同步本机已有的可信组件。
+- 完整包内置 7.3 的图片和元数据快照。登录、游戏和实时账号信息仍需联网。
+- `main` 保留 **2026 年 12 月 23 日**归档的程序源码，欢迎 Fork。便携版改动在 `release/` 分支维护。部分构建使用私有归档，GitHub 的源码压缩包不含这部分完整源码。
+- GPTRefrash 沿用 **`0.2.x.年月日`** 编号，日期为六位数字。例如 `v0.2.8.261226` 的修订号是 8，日期是 2026 年 12 月 26 日。[查看更新记录](./CHANGELOG.md#简体中文) · [反馈问题](./CONTRIBUTING.md#简体中文) · [English](#english)

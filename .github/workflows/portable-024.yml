@@ -1,32 +1,48 @@
-name: Check 0.2.7 startup defaults before upgrading to 0.2.8.261226
+name: Check the GPTRefrash 0.2.8.261226 portable documents and first-launch experience
 on:
   push:
     branches: [release/0.2.8.261226]
 permissions:
-  contents: read
+  contents: write
 jobs:
   check:
     if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
+    defaults:
+      run:
+        working-directory: .github/gpt-portable
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: .github/gpt-portable
-      - name: Verify the current release as a clean Windows control
+      - name: Update only the draft manuals and verify every other file by SHA-256
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SUMS: 1e09c98cf36c5d42512e9340c86a8504e5ff1de073d51f58cd5b049d0ff37193
+        run: python Refresh-PortableNotes.py
+      - name: Extract the verified complete package to an empty profile
         shell: pwsh
         run: |
-          $file = 'Snap.Hutao.Remastered-0.2.7.261226-Portable-Full-win-x64.zip'
-          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.7.261226/$file"
-          curl.exe --fail --silent --show-error --location --retry 3 -o $file $url
-          if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne '9d6f9dc8ba97593c1bcb58acabb411ca6b0554c5d05d3cb901fd78404bdde98c') { throw 'Wrong control package' }
-          $work = Join-Path $env:RUNNER_TEMP 'Hutao Control'
+          $folder = Join-Path $env:RUNNER_TEMP 'portable-manuals/after'
+          $file = (Get-ChildItem "$folder/*-Portable-Full-win-x64.zip").FullName
+          if ((Get-FileHash $file).Hash -notin (Get-Content "$folder/SHA256SUMS.txt" | ForEach-Object { $_.Substring(0,64) })) { throw 'ZIP mismatch' }
+          $work = Join-Path $env:RUNNER_TEMP 'Hutao Draft'
           New-Item -ItemType Directory -Path $work | Out-Null
           7z.exe x -y "-o$work" $file | Out-Null
-          if ($LASTEXITCODE) { throw 'Failed to unpack control' }
+          if ($LASTEXITCODE -or (Test-Path "$work/Snap.Hutao.Data")) { throw 'Invalid full archive' }
+          if ((Get-FileHash "$work/App/Snap.Hutao.Remastered.exe").Hash -ne '6dbd9f93719d4281feaf03eae3b719b1c2bbaf754a4b75e74abcd1f5fea269c2') { throw 'Main app changed' }
           New-Item -ItemType Directory -Path "$work/Snap.Hutao.Data" | Out-Null
           Set-Content -Encoding ascii -LiteralPath "$work/Snap.Hutao.Data/marker.txt" -Value 'disposable'
-      - name: Check first file selection and previous admin switch on Windows
+          Write-Output '::notice::Verified draft ZIP and original Windows application SHA-256'
+      - name: Select a game file from a fresh window and verify the admin preference after restart
         shell: powershell
-        run: ./.github/gpt-portable/Test-AdministratorUI.ps1 -Mode Control
+        run: ./Test-AdministratorUI.ps1 -Mode Draft
+      - name: Inspect the installed WinUI controls and limits
+        shell: pwsh
+        run: python Check-PackagedUI.py "$env:RUNNER_TEMP/Hutao Draft/App/resources.pri"
+      - name: Verify that frame rate and injection still operate independently
+        shell: powershell
+        run: ./Test-FrameRateUI.ps1 -Mode Draft
