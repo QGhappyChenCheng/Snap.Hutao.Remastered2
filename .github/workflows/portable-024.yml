@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         working-directory: .github/gpt-portable
     env:
-      VERSION: ${{ matrix.version }}
+      REPAIR_VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,7 +41,7 @@ jobs:
         if: matrix.version == '0.2.8.261226'
         run: ./Test-PortableUpdate.ps1
       - name: Patch the verified original updater and build this version of the launcher
-        run: python repair/prepare.py $env:VERSION "$env:RUNNER_TEMP/repair"
+        run: python repair/prepare.py $env:REPAIR_VERSION "$env:RUNNER_TEMP/repair"
       - name: Verify repository identity, redirects and package names on Windows PowerShell 5.1
         shell: powershell
         run: |
@@ -49,7 +49,7 @@ jobs:
           ./repair/Test-Repository.ps1 -Path "$env:RUNNER_TEMP/repair/patched/Update-Portable.cmd" -Live
       - name: Check the real executable, script pin, profile and live prompt with a dummy child
         shell: powershell
-        run: ./repair/Test-Launcher.ps1 -Version $env:VERSION -Path "$env:RUNNER_TEMP/repair/patched"
+        run: ./repair/Test-Launcher.ps1 -Version $env:REPAIR_VERSION -Path "$env:RUNNER_TEMP/repair/patched"
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/repair/patched

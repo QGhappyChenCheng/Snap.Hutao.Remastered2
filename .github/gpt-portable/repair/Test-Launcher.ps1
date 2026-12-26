@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Path)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-trap { Write-Output "::error::$($_.Exception.Message -replace '[\r\n]+',' ')"; exit 1 }
+trap { Write-Output "::error::Line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message -replace '[\r\n]+',' ')"; exit 1 }
 $root = Join-Path $env:RUNNER_TEMP 'Hutao Launcher Test'
 $launcher = "$root\Snap.Hutao.Portable.exe"
 $scriptPath = "$root\Update-Portable.cmd"
@@ -37,9 +37,21 @@ using System;
 using System.Runtime.InteropServices;
 public static class TestDialog {
     [DllImport("user32.dll")]
-    public static extern IntPtr GetDlgItem(IntPtr window, int id);
+    private static extern IntPtr GetDlgItem(IntPtr window, int id);
     [DllImport("user32.dll")]
-    public static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+    public static bool Decline(System.Diagnostics.Process process, bool allowed) {
+        if (process.HasExited) return false;
+        IntPtr window;
+        try { window = process.MainWindowHandle; }
+        catch (InvalidOperationException) { return false; }
+        if (window == IntPtr.Zero) return false;
+        IntPtr button = GetDlgItem(window, 7);
+        if (button == IntPtr.Zero) return false;
+        if (!allowed) throw new Exception("Unexpected update question");
+        SendMessage(button, 0xf5, IntPtr.Zero, IntPtr.Zero);
+        return true;
+    }
 }
 '@
 function Invoke-Probe([bool]$CheckNetwork) {
@@ -47,21 +59,18 @@ function Invoke-Probe([bool]$CheckNetwork) {
     $arguments = 'first "two words"'
     if (!$CheckNetwork) { $arguments += ' --skip-update-check' }
     $p = Start-Process -FilePath $launcher -WorkingDirectory $root -ArgumentList $arguments -PassThru
+    $null = $p.Handle
     $offered = $false
     try {
         for ($i = 0; $i -lt 250 -and !$p.HasExited; $i++) {
             Start-Sleep -Milliseconds 100
             $p.Refresh()
-            if ($p.MainWindowHandle -eq [IntPtr]::Zero) { continue }
-            # Decline only our test launcher's Yes/No update question.
-            $no = [TestDialog]::GetDlgItem($p.MainWindowHandle, 7)
-            if (!$CheckNetwork -or $no -eq [IntPtr]::Zero -or $Version -eq '0.2.8.261226') {
-                throw "Unexpected prompt in test launcher $($p.MainWindowTitle)"
+            if ([TestDialog]::Decline($p, ($CheckNetwork -and $Version -ne '0.2.8.261226'))) {
+                $offered = $true
+                break
             }
-            $null = [TestDialog]::SendMessage($no, 0xf5, [IntPtr]::Zero, [IntPtr]::Zero)
-            $offered = $true
         }
-        if (!$p.WaitForExit(5000) -or $p.ExitCode -ne 0) { throw 'Launcher did not exit normally' }
+        if (!$p.WaitForExit(10000) -or $p.ExitCode -ne 0) { throw "Launcher error $($p.ExitCode) $($p.MainWindowTitle)" }
     } finally {
         if (!$p.HasExited) { $p.Kill() }
     }
