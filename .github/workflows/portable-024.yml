@@ -7,7 +7,8 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.repository_id == '1508607949' && github.ref == 'refs/heads/release/0.2.8.261226' && startsWith(github.event.head_commit.message, 'release: repair verified portable assets')
+    if: >-
+      github.repository_id == '1508607949' && github.ref == 'refs/heads/release/0.2.8.261226' && startsWith(github.event.head_commit.message, 'release: repair verified portable assets')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
