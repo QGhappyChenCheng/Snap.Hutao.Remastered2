@@ -1,70 +1,71 @@
-name: 网络问题
-description: 通过这个议题来反馈网络问题
-title: "[Network]: 在这里填写一个合适的标题"
-type: "Bug"
-labels: ["area-Network"]
+name: Network report in Chinese | 中文网络问题
+description: Report connection, data or image loading errors. | 反馈连接、数据或图片加载异常。
+title: '[Network]: Describe the network symptom | 概括网络异常'
+type: Bug
+labels:
+  - area-Network
 assignees:
   - nahida-mouo
 body:
   - type: markdown
     attributes:
-      value: |
-        **请先在上方为工单设置一个合适的标题**
-        **请按下方的要求填写完整的问题表单，以便我们更快的定位问题。**
-  
+      value: |-
+        Give the symptom in the title and complete the fields below. Remove precise addresses and account details.
+
+        请在标题中概括异常，再按下方提示填写信息。请勿提供精确地址或账号信息。
   - type: input
     id: user-geo-location
     attributes:
-      label: 你的地理位置
-      description: | 
-        中国用户请精确到省级行政区
-        海外用户请精确到国家
+      label: Region | 所在地区
+      description: |-
+        For mainland China, enter a province or municipality. Elsewhere, enter your country.
+
+        中国大陆请填写省级行政区，其他地区请填写国家。
       placeholder: 北京
     validations:
       required: true
-
   - type: dropdown
     id: user-isp
     attributes:
-      label: 你的运营商
-      description: 海外用户请选其它
+      label: Internet provider | 网络运营商
+      description: Choose Other outside mainland China. | 中国大陆以外地区请选择“其他”。
       options:
-        - 中国电信
-        - 中国联通
-        - 中国移动
-        - 中国广电
-        - 其它
+        - China Telecom | 中国电信
+        - China Unicom | 中国联通
+        - China Mobile | 中国移动
+        - China Broadnet | 中国广电
+        - Other | 其他
     validations:
-      required: true 
-  
+      required: true
   - type: dropdown
     id: user-issue-category
     attributes:
-      label: 你的问题
-      description: 选择一个问题类别
+      label: Network symptom | 网络异常类型
+      description: Choose the closest match. | 请选择最符合的情况。
       options:
-        - 完全无法连接服务器
-        - 连接速度慢
-        - 获取到了不正确的页面或数据
-        - 客户端图片下载错误
-        - 客户端图片预下载错误
-        - 其它
+        - Unable to connect | 完全无法连接服务器
+        - Slow connection | 连接缓慢
+        - Incorrect page or data | 页面或数据错误
+        - Image download failed | 客户端图片下载失败
+        - Image preload failed during setup | 初始化时预下载图片失败
+        - Other | 其他
     validations:
-      required: true 
-  
+      required: true
   - type: textarea
     id: what-happened
     attributes:
-      label: 你的问题（补充）
-      description: 如果你在上一项中选择了`其它`或者你有更多信息需要提供，请在这里写下来
+      label: Additional details | 补充信息
+      description: |-
+        If you chose Other, describe the symptoms. Add the time, affected screen and error text if available.
+
+        选择“其他”时请说明具体情况。也可补充发生时间、受影响的页面和报错文字。
     validations:
       required: false
-
   - type: checkboxes
     id: checklist-final
     attributes:
-      label: 最后一步
-      description: 检查你提交的议题
+      label: Before submitting | 提交前确认
+      description: Review the information above. | 请检查上方填写的内容。
       options:
-        - label: 我已经在该议题中上传了包含网络诊断报告的加密压缩包
+        - label: I attached an encrypted archive of the network diagnostic report. | 我已附上含网络诊断报告的加密压缩包。
           required: true

@@ -1,92 +1,94 @@
-name: BUG Report [English Form]
-description: Tell us what issue you get
-title: "[ENG][Bug]: Place your Issue Title Here"
-type: "Bug"
-labels: ["priority:none"]
+name: Bug report in English | 英文问题反馈
+description: Report a reproducible problem with Snap Hutao. | 反馈使用胡桃时遇到的程序问题。
+title: '[ENG][Bug]: Summarize the problem | 概括问题'
+type: Bug
+labels:
+  - priority:none
 body:
   - type: markdown
     attributes:
-      value: |
-        > **Please use one sentence to briefly describe your issue as title above**
-        > Please follow the instruction below to fill the form, so we can locate the issue quickly
+      value: |-
+        Summarize the issue in one sentence. Include the steps needed to reproduce it and remove account details from logs and screenshots.
 
+        用一句话概括问题，列出复现步骤。分享日志和截图前请隐去账号信息。
   - type: input
     id: winver
     attributes:
-      label: Windows Version
-      description: |
-        Use `Win+R` and input `winver`, Windows build version is usually at the second line
-      placeholder: e.g. 22000.556
+      label: Windows build | Windows 内部版本
+      description: |-
+        Press `Win + R`, run `winver` and copy the build number on the second line.
+
+        按 `Win + R`，输入 `winver`，回车后复制窗口第二行的内部版本号。
+      placeholder: '22000.556'
     validations:
       required: true
-
   - type: input
     id: shver
     attributes:
-      label: Snap Hutao Version
-      description: You can find the version in application's title bar
-      placeholder: e.g. 1.9.9.0
+      label: Snap Hutao version | 胡桃版本
+      description: |-
+        Copy the full version shown in the title bar or Feedback Center.
+
+        请复制窗口标题栏或反馈中心显示的完整版本号。
+      placeholder: 0.2.8.261226
     validations:
       required: true
-
   - type: input
     id: deviceid
     attributes:
-      label: Device ID
-      description: |
-        > In Snap Hutao's Feedback Center, you can find and copy your device ID
-        > If your issue is about program crash, please fill this so we can dump the log and locate the source easier
+      label: Device ID for crash reports | 崩溃报告的设备 ID
+      description: |-
+        Feedback Center shows your device ID. Share the ID privately if a maintainer needs it to identify a crash. In a public report, enter “available privately” or “unavailable”.
+
+        反馈中心可查看设备 ID。维护者需要关联崩溃记录时，请通过私下渠道提供。公开报告中可填写“可私下提供”或“无法获取”。
     validations:
       required: true
-
   - type: dropdown
     id: user-set-category
     attributes:
-      label: Issue Category
-      description: Please select the most associated category of your issue
+      label: Affected area | 受影响的功能
+      description: Choose the closest match. | 请选择最相关的类别。
       options:
-        - Installation and Environment
-        - Game Launcher
-        - Wish Export
-        - Achievement
-        - My Character
-        - Realtime Note
-        - Develop Plan
-        - Spiral Abyss
-        - Wiki
-        - MiHoYo Account Panel
-        - Daily Checkin Reward
-        - Hutao Passport/Hutao Cloud
-        - User Interface
-        - File Cache
-        - Announcement
-        - Other
+        - Installation and environment | 安装与环境
+        - Game launcher | 游戏启动器
+        - Wish history and export | 祈愿记录与导出
+        - Achievements | 成就管理
+        - My characters | 我的角色
+        - Real-time notes | 实时便笺
+        - Character planning | 养成计算
+        - Spiral Abyss and Hutao Database | 深境螺旋与胡桃数据库
+        - Wiki | 资料库
+        - HoYoLAB account panel | 米游社账号面板
+        - Daily check-in rewards | 每日签到奖励
+        - Hutao Passport and Cloud | 胡桃通行证与胡桃云
+        - Interface | 用户界面
+        - File cache | 文件缓存
+        - Announcements | 公告
+        - Other | 其他
     validations:
       required: true
-
   - type: textarea
     id: what-happened
     attributes:
-      label: What Happened?
-      description: |
-        Describe your issue in detail to help us identify the issue. **If your issue is about program crash, you should check Windows Event Viewer, and attach associated `.Net Error` details here**If your program cannot startup, please download and run [this PowerShell script](https://github.com/DGP-Studio/ISSUE_TEMPLATES/releases/download/get_device_id/GetHutaoDeviceId.ps1), it will shows your device ID.
-        If you cannot find it, please download and run [Diagnosis Tool](https://github.com/DGP-Automation/ISSUE_TEMPLATES/releases/download/diagnosis_tools/Snap.Hutao.Diagnostic.Tooling.exe), it will dump the error log to `Snap.Hutao Error Log.txt` in the working directory of the tool.
+      label: Steps and actual behavior | 复现步骤与实际结果
+      description: |-
+        Describe what you did and what happened. For a crash, include the relevant .NET error from Windows Event Viewer. If startup fails, mention the last window you saw. Older diagnostic tools used `GetHutaoDeviceId.ps1` and `Snap.Hutao.Diagnostic.Tooling.exe`. Check any existing `Snap.Hutao Error Log.txt` for private information before sharing an excerpt.
+
+        请写明操作步骤和实际结果。发生崩溃时，请附上 Windows 事件查看器中对应的 .NET 错误。无法启动时请说明最后看到的窗口。旧版诊断工具包括 `GetHutaoDeviceId.ps1` 和 `Snap.Hutao.Diagnostic.Tooling.exe`。如已生成 `Snap.Hutao Error Log.txt`，请先检查隐私信息再分享相关片段。
     validations:
       required: true
-
   - type: textarea
     id: what-expected
     attributes:
-      label: What is expected?
-      description: Describe expected outcome, highlight the difference with current outcome
+      label: Expected behavior | 预期结果
+      description: What should the same steps have produced? | 按同样的步骤操作时，你希望得到什么结果？
     validations:
       required: false
-
   - type: checkboxes
     id: checklist-final
     attributes:
-      label: Last Step
-      description: Review your Form
+      label: Before submitting | 提交前确认
+      description: Review the information above. | 请检查上方填写的内容。
       options:
-        - label: I believe the description above is detail enough to allow developers to reproduce the issue
+        - label: I included enough detail to reproduce this issue. | 我已提供足以复现问题的详细信息。
           required: true

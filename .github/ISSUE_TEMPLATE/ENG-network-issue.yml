@@ -1,66 +1,67 @@
-name: Network Issue [English Form]
-description: Submit this issue form when network issue affect your client experience
-title: "[Network]: Place your title here"
-type: "Bug"
-labels: ["area-Network"]
+name: Network report in English | 英文网络问题
+description: Report connection, data or image loading errors. | 反馈连接、数据或图片加载异常。
+title: '[Network]: Describe the network symptom | 概括网络异常'
+type: Bug
+labels:
+  - area-Network
 assignees:
   - Lightczx
   - Masterain98
 body:
   - type: markdown
     attributes:
-      value: |
-       **Please use one sentence to briefly describe your issue as title above**
-       **Please follow the instruction below to fill the form, so we can locate the issue quickly**
-  
+      value: |-
+        Give the symptom in the title and complete the fields below. Remove precise addresses and account details.
+
+        请在标题中概括异常，再按下方提示填写信息。请勿提供精确地址或账号信息。
   - type: input
     id: user-geo-location
     attributes:
-      label: Your Geographical Location
-      description: | 
-        Description accurate to country
-      placeholder: USA
+      label: Region | 所在地区
+      description: |-
+        Enter your country.
+
+        请填写所在国家。
+      placeholder: United States
     validations:
       required: true
-
   - type: input
     id: user-isp
     attributes:
-      label: Your ISP Name
-      description: | 
-        Name of your Internet service provider
+      label: Internet provider | 网络运营商
+      description: Enter your provider’s name. | 请填写网络运营商的名称。
       placeholder: AT&T
     validations:
       required: true
-  
   - type: dropdown
     id: user-issue-category
     attributes:
-      label: Issue Category
-      description: Select an issue category
+      label: Network symptom | 网络异常类型
+      description: Choose the closest match. | 请选择最符合的情况。
       options:
-        - Cannot connect to server completely
-        - Slow spped
-        - Fetched wrong page or data
-        - Image download error in the client
-        - Image set pre-download error (client welcome wizard process)
-        - Other
+        - Unable to connect | 完全无法连接服务器
+        - Slow connection | 连接缓慢
+        - Incorrect page or data | 页面或数据错误
+        - Image download failed | 客户端图片下载失败
+        - Image preload failed during setup | 初始化时预下载图片失败
+        - Other | 其他
     validations:
-      required: true 
-  
+      required: true
   - type: textarea
     id: what-happened
     attributes:
-      label: Your Issue (cont.)
-      description: If you selected `Other` in previous dropdown, please explain your issue in detail here.
+      label: Additional details | 补充信息
+      description: |-
+        If you chose Other, describe the symptoms. Add the time, affected screen and error text if available.
+
+        选择“其他”时请说明具体情况。也可补充发生时间、受影响的页面和报错文字。
     validations:
       required: false
-
   - type: checkboxes
     id: checklist-final
     attributes:
-      label: One Last Step
-      description: Check your issue form
+      label: Before submitting | 提交前确认
+      description: Review the information above. | 请检查上方填写的内容。
       options:
-        - label: I confirm I have attached the network diagnosis report archive in the issue
+        - label: I attached the network diagnostic report archive. | 我已附上网络诊断报告压缩包。
           required: true
