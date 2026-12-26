@@ -1,4 +1,4 @@
-name: Validate GPTRefrash live updater
+name: Validate GPTRefrash 0.1.3.261225 archive and live upgrade
 on:
   push:
     branches: [build/mirror-0.1.3.261225]
@@ -6,32 +6,18 @@ permissions:
   contents: read
 jobs:
   check:
+    if: github.repository_id == '1508607949'
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
-      - name: Test full and incremental selection using public latest release
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ci
+      - name: Check both live package choices and upgrade the archived installation to Latest
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
-          $repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
-          $tag = 'v0.1.3.261225'
-          $prefix = "https://github.com/$repo/releases/download/$tag"
-          Invoke-WebRequest "$prefix/Update-Portable.cmd" -OutFile Update-Portable.cmd
-          if ((Get-FileHash Update-Portable.cmd).Hash -ne '14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c') { throw 'Unexpected script hash' }
-          Set-Content -Encoding ascii portable-version.txt '0.1.2.261225'
-          foreach ($mode in @('Full','Update')) {
-            if ($mode -eq 'Update') {
-              New-Item -ItemType Directory -Force App/BundledMetadata/CHS,App/BundledImages | Out-Null
-              New-Item -ItemType File App/BundledMetadata/CHS/GenshinMetadata.hutaobin,App/BundledImages/manifest.json | Out-Null
-            }
-            $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-            $expected = "$prefix/Snap.Hutao.Remastered-0.1.3.261225-Portable-$mode-win-x64.zip"
-            if ($LASTEXITCODE -or !$result.Contains($expected)) { throw "Updater did not select $mode from latest. $result" }
-            Write-Output "::notice::Selected $expected"
-          }
-          Set-Content -Encoding ascii portable-version.txt '0.1.3.261225'
-          $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-          if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Current version check failed' }
-          Write-Output '::notice::Current version recognized'
-
+          ./.github/ci/Test-ArchivedUpdater.ps1 -Version '0.1.3.261225' -ManifestHash '8b52f14fc5d636f4d1c905098a423ef2320add7ab927ba77267d4edd14d762d1'
