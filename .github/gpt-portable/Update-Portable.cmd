@@ -4,7 +4,7 @@ chcp 65001 >nul
 set "HUTAO_UPDATER_SCRIPT=%~f0"
 set "HUTAO_UPDATER_DIR=%~dp0"
 set "HUTAO_UPDATER_ARGS=%*"
-(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Console]::InputEncoding=[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $raw=[IO.File]::ReadAllText($env:HUTAO_UPDATER_SCRIPT,(New-Object System.Text.UTF8Encoding($false))); $m='#__HUTAO_'+'PS_PAYLOAD__'; $i=$raw.IndexOf($m); if($i -lt 0){throw 'Updater payload missing'}; & ([scriptblock]::Create($raw.Substring($i+$m.Length)))" & if errorlevel 1 (exit /b 1) else (exit /b 0))
+("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "[Console]::InputEncoding=[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $raw=[IO.File]::ReadAllText($env:HUTAO_UPDATER_SCRIPT,(New-Object System.Text.UTF8Encoding($false))); $m='#__HUTAO_'+'PS_PAYLOAD__'; $i=$raw.IndexOf($m); if($i -lt 0){throw 'Updater payload missing'}; & ([scriptblock]::Create($raw.Substring($i+$m.Length)))" & if errorlevel 1 (exit /b 1) else (exit /b 0))
 #__HUTAO_PS_PAYLOAD__
 $ErrorActionPreference = 'Stop'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -22,6 +22,7 @@ $UserAgent = 'Snap-Hutao-Portable-Updater/1.0'
 
 # Parse arguments passed through the batch wrapper
 $checkOnly = $false
+$syncLocalOnly = $false
 $force = $false
 $forceFull = $false
 $noLaunch = $false
@@ -36,6 +37,8 @@ if ($rawArgs.Length -gt 0) {
     foreach ($tok in $tokens) {
         $t = $tok.Trim('"').Trim("'").ToLowerInvariant()
         switch ($t) {
+            '-synclocalonly'  { $syncLocalOnly = $true }
+            '--sync-local-only' { $syncLocalOnly = $true }
             '-checkonly'      { $checkOnly = $true }
             '--check-only'    { $checkOnly = $true }
             '/checkonly'      { $checkOnly = $true }
@@ -163,7 +166,7 @@ function Get-LatestReleaseInfo {
                     foreach ($a in $rel.assets) {
                         $assetMap[$a.name] = [pscustomobject]@{
                             Name = [string]$a.name
-                            Url  = [string]$a.browser_download_url
+                            Url  = "https://github.com/$RepoFull/releases/download/$($rel.tag_name)/$($a.name)"
                             Size = [long]$a.size
                         }
                     }
@@ -298,7 +301,7 @@ function Invoke-FileDownload {
     Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing -Headers @{ 'User-Agent' = $UserAgent }
 }
 
-function Get-ArchiveSha256 {
+function Get-PortableSha256 {
     param([string]$FilePath)
     # Works even when the caller uses PowerShell 7's module search path.
     $algorithm = [Security.Cryptography.SHA256]::Create()
@@ -429,6 +432,253 @@ function Expand-ArchiveFast {
     Expand-Archive -LiteralPath $ZipPath -DestinationPath $DestinationDir -Force
 }
 
+# Limit migration to the existing Hutao folder layout. Never execute copied files.
+function Test-LocalComponentDirectory {
+    param([string]$Path)
+    try {
+        if (!(Test-Path -LiteralPath $Path -PathType Container)) { return $false }
+        $current = [IO.DirectoryInfo]::new($Path)
+        while ($null -ne $current) {
+            if ($current.Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
+            $current = $current.Parent
+        }
+        return $true
+    } catch { return $false }
+}
+
+function Test-X64PeFile {
+    param(
+        [string]$FilePath,
+        [bool]$ExpectDll
+    )
+    try {
+        if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf)) {
+            return $false
+        }
+        $item = Get-Item -LiteralPath $FilePath -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            return $false
+        }
+        if ($item.Length -lt 64) {
+            return $false
+        }
+        $fs = [IO.File]::Open($FilePath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $dos = New-Object byte[] 64
+            if ($fs.Read($dos, 0, 64) -ne 64) { return $false }
+            if ($dos[0] -ne 0x4D -or $dos[1] -ne 0x5A) { return $false }
+            $peOffset = [BitConverter]::ToInt32($dos, 60)
+            if ($peOffset -lt 64 -or $peOffset -gt ($item.Length - 24)) { return $false }
+            $null = $fs.Seek($peOffset, [IO.SeekOrigin]::Begin)
+            $pe = New-Object byte[] 24
+            if ($fs.Read($pe, 0, 24) -ne 24) { return $false }
+            if ($pe[0] -ne 0x50 -or $pe[1] -ne 0x45 -or $pe[2] -ne 0 -or $pe[3] -ne 0) { return $false }
+            $machine = [BitConverter]::ToUInt16($pe, 4)
+            $chars = [BitConverter]::ToUInt16($pe, 22)
+            $isDll = (($chars -band 0x2000) -ne 0)
+            return ($machine -eq 0x8664) -and ($isDll -eq $ExpectDll)
+        } finally {
+            $fs.Close()
+        }
+    } catch {
+        return $false
+    }
+}
+
+function Test-AllowedContentDeliveryFileName {
+    param([string]$FileName)
+    if ($FileName -ieq 'Snap.Hutao.Remastered.FullTrust.exe') {
+        return $true
+    }
+    if ($FileName -match '^Snap\.Hutao\.Remastered\.UnlockerIsland_(\d+\.\d+(?:\.\d+){0,2})\.dll$') {
+        return $true
+    }
+    return $false
+}
+
+function Merge-LocalContentDelivery {
+    param([string]$RootDir)
+
+    $destDir = Join-Path (Join-Path $RootDir 'App') 'OfflineContentDelivery'
+    $destFull = [IO.Path]::GetFullPath($destDir).TrimEnd('\', '/')
+    $destExists = Test-Path -LiteralPath $destFull -PathType Container
+
+    if (Test-Path -LiteralPath $destFull) {
+        if (!$destExists -or !(Test-LocalComponentDirectory $destFull)) { throw '本地组件目录不可用。' }
+    }
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+
+    function Add-CandidateDir {
+        param([string]$PathToAdd)
+        if ([string]::IsNullOrWhiteSpace($PathToAdd)) { return }
+        try {
+            $full = [IO.Path]::GetFullPath($PathToAdd).TrimEnd('\', '/')
+            if ($full -ieq $destFull) { return }
+            if ($seen.Add($full) -and (Test-LocalComponentDirectory $full)) {
+                $candidates.Add($full)
+            }
+        } catch {
+        }
+    }
+
+    Add-CandidateDir (Join-Path (Join-Path (Join-Path $RootDir 'Snap.Hutao.Data') 'Repository') 'Snap.ContentDelivery')
+
+    $documents = [Environment]::GetFolderPath([Environment+SpecialFolder]::MyDocuments)
+    if ($documents) {
+        foreach ($folder in @('Hutao', 'HutaoAlpha', 'HutaoCanary')) {
+            Add-CandidateDir (Join-Path (Join-Path (Join-Path $documents $folder) 'Repository') 'Snap.ContentDelivery')
+        }
+    }
+
+    $userProfile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+    if (-not [string]::IsNullOrWhiteSpace($userProfile)) {
+        $docs = Join-Path $userProfile 'Documents'
+        foreach ($folder in @('Hutao', 'HutaoAlpha', 'HutaoCanary')) {
+            Add-CandidateDir (Join-Path (Join-Path (Join-Path $docs $folder) 'Repository') 'Snap.ContentDelivery')
+        }
+    }
+
+    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+    if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
+        Add-CandidateDir (Join-Path (Join-Path (Join-Path $localAppData 'SnapHutaoRemastered') 'Repository') 'Snap.ContentDelivery')
+        Add-CandidateDir (Join-Path (Join-Path (Join-Path $localAppData 'Hutao') 'Repository') 'Snap.ContentDelivery')
+
+        $packagesDir = Join-Path $localAppData 'Packages'
+        if (Test-Path -LiteralPath $packagesDir -PathType Container) {
+            try {
+                $pkgs = @(Get-ChildItem -LiteralPath $packagesDir -Directory -Filter '*Hutao*' -ErrorAction SilentlyContinue)
+                foreach ($pkg in $pkgs) {
+                    $ls = Join-Path $pkg.FullName 'LocalState'
+                    foreach ($folder in @('Hutao', 'HutaoAlpha', 'HutaoCanary')) {
+                        Add-CandidateDir (Join-Path (Join-Path (Join-Path $ls $folder) 'Repository') 'Snap.ContentDelivery')
+                    }
+                    Add-CandidateDir (Join-Path (Join-Path $ls 'Repository') 'Snap.ContentDelivery')
+                    $lc = Join-Path (Join-Path $pkg.FullName 'LocalCache') 'Local'
+                    Add-CandidateDir (Join-Path (Join-Path (Join-Path $lc 'Hutao') 'Repository') 'Snap.ContentDelivery')
+                }
+            } catch {
+            }
+        }
+    }
+
+    try {
+        $parent = Split-Path -Parent $RootDir
+        if (-not [string]::IsNullOrWhiteSpace($parent) -and (Test-Path -LiteralPath $parent -PathType Container)) {
+            $siblings = @(Get-ChildItem -LiteralPath $parent -Directory -Filter '*Hutao*' -ErrorAction SilentlyContinue)
+            foreach ($sib in $siblings) {
+                Add-CandidateDir (Join-Path (Join-Path $sib.FullName 'App') 'OfflineContentDelivery')
+                Add-CandidateDir (Join-Path (Join-Path (Join-Path $sib.FullName 'Snap.Hutao.Data') 'Repository') 'Snap.ContentDelivery')
+                Add-CandidateDir (Join-Path (Join-Path $sib.FullName 'Repository') 'Snap.ContentDelivery')
+            }
+        }
+    } catch {
+    }
+
+    $existingValid = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    if ($destExists) {
+        try {
+            $curFiles = @(Get-ChildItem -LiteralPath $destFull -File -ErrorAction SilentlyContinue)
+            foreach ($cf in $curFiles) {
+                if (-not (Test-AllowedContentDeliveryFileName $cf.Name)) { continue }
+                $isDll = $cf.Name.EndsWith('.dll', [StringComparison]::OrdinalIgnoreCase)
+                if (Test-X64PeFile -FilePath $cf.FullName -ExpectDll $isDll) {
+                    $null = $existingValid.Add($cf.Name)
+                }
+            }
+        } catch {
+        }
+    }
+
+    $imported = New-Object System.Collections.Generic.List[string]
+    $firstSource = $null
+
+    foreach ($cand in $candidates) {
+        try {
+            $files = @(Get-ChildItem -LiteralPath $cand -File -ErrorAction SilentlyContinue)
+            foreach ($f in $files) {
+                if (-not (Test-AllowedContentDeliveryFileName $f.Name)) { continue }
+                if ($existingValid.Contains($f.Name)) { continue }
+                $isDll = $f.Name.EndsWith('.dll', [StringComparison]::OrdinalIgnoreCase)
+                if (-not (Test-X64PeFile -FilePath $f.FullName -ExpectDll $isDll)) { continue }
+
+                if (-not $destExists) {
+                    New-Item -ItemType Directory -Force -Path $destFull | Out-Null
+                    $destExists = $true
+                }
+
+                $dstFile = Join-Path $destFull $f.Name
+                if (Test-Path -LiteralPath $dstFile) {
+                    $destItem = Get-Item -LiteralPath $dstFile -Force
+                    if ($destItem.PSIsContainer -or ($destItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+                }
+                $tmpFile = Join-Path $destFull ([IO.Path]::GetRandomFileName())
+                $srcHash = Get-PortableSha256 $f.FullName
+                $sourceManifest = Join-Path $cand 'SHA256SUMS.txt'
+                if (Test-Path -LiteralPath $sourceManifest -PathType Leaf) {
+                    $advertised = Get-ExpectedSha256 $sourceManifest $f.Name
+                    if (!$advertised -or $advertised -ne $srcHash) { continue }
+                }
+                try {
+                    [IO.File]::Copy($f.FullName, $tmpFile, $false)
+                    if ($srcHash -ne (Get-PortableSha256 $tmpFile)) { continue }
+                    Move-Item -LiteralPath $tmpFile -Destination $dstFile -Force
+                } finally {
+                    if (Test-Path -LiteralPath $tmpFile) {
+                        Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
+                    }
+                }
+                $null = $existingValid.Add($f.Name)
+                $imported.Add($f.Name)
+                if (-not $firstSource) { $firstSource = $cand }
+            }
+        } catch {
+        }
+    }
+
+    if ($destExists -and $existingValid.Count -gt 0) {
+        $manifestPath = Join-Path $destFull 'SHA256SUMS.txt'
+        if ((Test-Path -LiteralPath $manifestPath) -and ((Get-Item -LiteralPath $manifestPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw '本地校验清单为链接，已跳过。'
+        }
+        if (($imported.Count -gt 0) -or (-not (Test-Path -LiteralPath $manifestPath))) {
+            $allValid = @(Get-ChildItem -LiteralPath $destFull -File -ErrorAction SilentlyContinue |
+                Where-Object { (Test-AllowedContentDeliveryFileName $_.Name) -and (Test-X64PeFile -FilePath $_.FullName -ExpectDll ($_.Name.EndsWith('.dll', [StringComparison]::OrdinalIgnoreCase))) } |
+                Sort-Object Name)
+            $sb = New-Object System.Text.StringBuilder
+            foreach ($vf in $allValid) {
+                $h = Get-PortableSha256 $vf.FullName
+                $null = $sb.Append($h).Append('  ').Append($vf.Name).Append("`n")
+            }
+            $tmpManifest = Join-Path $destFull ([IO.Path]::GetRandomFileName())
+            [IO.File]::WriteAllText($tmpManifest, $sb.ToString(), $utf8NoBom)
+            Move-Item -LiteralPath $tmpManifest -Destination $manifestPath -Force
+        }
+    }
+
+    if ($imported.Count -gt 0) {
+        Write-Host "已自动检测到并合入本机旧版注入组件（来源: $firstSource）: $($imported -join '、')" -ForegroundColor Green
+    }
+}
+
+function Sync-LocalComponents {
+    param([string]$RootDir)
+    $app = Join-Path $RootDir 'App'
+    if (!(Test-LocalComponentDirectory $app)) { return }
+    if (!(Test-Path -LiteralPath (Join-Path $app 'Snap.Hutao.Remastered.exe') -PathType Leaf)) { return }
+    try {
+        Merge-LocalContentDelivery -RootDir $RootDir
+        # The previous updater cannot run new post-install steps. An installation
+        # without this marker is checked on first launch by the new launcher.
+        $marker = Join-Path $app '.local-components-checked'
+        if (!(Test-Path -LiteralPath $marker)) {
+            [IO.File]::Open($marker, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write).Dispose()
+        }
+    } catch {
+        Write-Host "[提示] 本机旧版组件同步未完成，保留已有文件。$($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 try {
     $rawDir = $env:HUTAO_UPDATER_DIR
     if ([string]::IsNullOrWhiteSpace($rawDir)) {
@@ -444,6 +694,11 @@ try {
     Write-Host "  仓库: $RepoFull" -ForegroundColor Cyan
     Write-Host "  目录: $baseDir" -ForegroundColor Cyan
     Write-Host '============================================================' -ForegroundColor Cyan
+
+    if ($syncLocalOnly) {
+        if (!$checkOnly) { Sync-LocalComponents -RootDir $baseDir }
+        exit 0
+    }
 
     $currentVerStr = Get-LocalVersionString $baseDir
     $currentVer = [Version]$currentVerStr
@@ -488,6 +743,7 @@ try {
     if (($latestVer -le $currentVer) -and (-not $force)) {
         Write-Host ''
         Write-Host "当前已经是最新版本（$currentVerStr）。" -ForegroundColor Green
+        if (!$checkOnly) { Sync-LocalComponents -RootDir $baseDir }
         if ($checkOnly -or $nonInteractive) {
             exit 0
         }
@@ -540,16 +796,16 @@ try {
         throw "SHA256SUMS.txt 缺少 $($selectedAsset.Name) 的 SHA-256 校验值，已停止更新。"
     }
 
-    if ((Test-Path -LiteralPath $zipPath -PathType Leaf) -and ((Get-ArchiveSha256 $zipPath) -eq $expectedHash)) {
+    if ((Test-Path -LiteralPath $zipPath -PathType Leaf) -and ((Get-PortableSha256 $zipPath) -eq $expectedHash)) {
         Write-Host '缓存的安装包已通过 SHA-256 校验，跳过下载。' -ForegroundColor Green
     } else {
         Write-Host "正在下载 $($selectedAsset.Name)$sizeText ..."
         Invoke-FileDownload -Url $selectedAsset.Url -Destination $zipPath -AllowResume $true
-        if ((Get-ArchiveSha256 $zipPath) -ne $expectedHash) {
+        if ((Get-PortableSha256 $zipPath) -ne $expectedHash) {
             Write-Host '[警告] SHA-256 不匹配，将重新下载完整文件。' -ForegroundColor Yellow
             Remove-Item -LiteralPath $zipPath -Force
             Invoke-FileDownload -Url $selectedAsset.Url -Destination $zipPath -AllowResume $false
-            if ((Get-ArchiveSha256 $zipPath) -ne $expectedHash) {
+            if ((Get-PortableSha256 $zipPath) -ne $expectedHash) {
                 Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
                 throw 'SHA-256 校验失败，原程序未被修改。'
             }
@@ -656,6 +912,8 @@ try {
         }
         throw
     }
+
+    Sync-LocalComponents -RootDir $baseDir
 
     Write-Host '正在清理临时更新文件...'
     try {

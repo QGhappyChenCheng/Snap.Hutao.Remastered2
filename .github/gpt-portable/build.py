@@ -1,8 +1,8 @@
 import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
-tag = 'v0.2.5.261226'
-api = 'repos/' + repo + '/releases/498065024'
+tag = 'v0.2.6.261226'
+api = 'repos/' + repo + '/releases/498107605'
 old = b'Snap.Hutao.Remastered-Archive'
 new = b'Snap.Hutao.Remastered-GPTRefrash'
 cmd = 'Update-Portable.cmd'
@@ -13,7 +13,7 @@ def sha(p):
 
 def draft():
     obj=json.loads(subprocess.check_output(['gh','api',api]))
-    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='02d304f3a09f8999fb165c517a1f3075901e393e'
+    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='cf780b78700b28f20c54eb1de11e277fa3aaac0a'
     return obj
 
 def announce(body):
@@ -34,7 +34,7 @@ def receive():
             return
     raise TimeoutError('Waiting for release files')
 
-version = '0.2.5.261226'
+version = '0.2.6.261226'
 prev = '0.1.3.261225'
 base = 'Snap.Hutao.Remastered-{}-Portable-{}-win-x64.zip'
 source = Path(os.environ.get('RUNNER_TEMP', '.')) / 'gpt-src'
@@ -71,8 +71,18 @@ def prepare():
     replace(launcher/'Program.cs', old, new)
     # Use the same updater inside the two ZIPs and as a standalone download.
     updater = Path(__file__).with_name(cmd).read_text(encoding='utf-8')
-    assert repo.split('/')[-1] in updater and 'Merge-LocalContentDelivery' not in updater
+    owner, name = repo.split('/')
+    assert f"$RepoOwner = '{owner}'" in updater and f"$RepoName = '{name}'" in updater
+    assert 'Merge-LocalContentDelivery' in updater and 'Get-PortableSha256' in updater
+    assert 'https://api.github.com/repos/$RepoFull/releases/latest' in updater
+    assert 'https://github.com/$RepoFull/releases/download/' in updater
+    assert f'https://github.com/{repo}/releases/latest' in (launcher/'Program.cs').read_text(encoding='utf8')
     (source/'scripts'/cmd).write_bytes(updater.replace('\n', '\r\n').encode('utf-8'))
+    sync = launcher/'PortableLocalSync.cs'
+    shutil.copyfile(Path(__file__).with_name(sync.name), sync)
+    replace(sync, b'BUNDLED_SCRIPT_SHA256', sha(source/'scripts'/cmd).encode())
+    replace(launcher/'Program.cs', b'Directory.CreateDirectory(profile);',
+            b'PortableLocalSync.RunOnce(folder, app);\r\n            Directory.CreateDirectory(profile);')
     proj = launcher / 'Portable.csproj'
     short = version.rsplit('.',1)[0]
     proj.write_bytes(proj.read_bytes().replace(prev.encode(),version.encode()).replace(b'0.1.3',short.encode()))
@@ -139,9 +149,12 @@ def launcher_files():
 
 def pack():
     output.mkdir()
-    name = base.format(prev,'Full')
-    subprocess.run(['gh','release','download','v'+prev,'-R',repo,'-p',name],check=True)
-    assert sha(name) == 'c78848e1d31ae852d55c5e73705f64b4960386b487bd247f2c9d6ac8cc3cde23'
+    # Copy only the unchanged offline data and MIT component from the public
+    # GPTRefrash predecessor, never the updater or a legacy local component.
+    seed_version = '0.2.5.261226'
+    name = base.format(seed_version,'Full')
+    subprocess.run(['gh','release','download','v'+seed_version,'-R',repo,'-p',name],check=True)
+    assert sha(name) == '4cc509a3415888a5fa532e8920045021824fea4b8b9c0e71fe4e8adf009214a8'
     with zipfile.ZipFile(name) as seed:
         note = Path('README-PORTABLE.txt').read_text(encoding='utf-8')
         assert version in note and '120 FPS' in note and '10–240 FPS' in note

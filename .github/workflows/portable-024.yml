@@ -1,7 +1,7 @@
-name: Package 0.2.5.261226 for GPTRefrash
+name: Package 0.2.6.261226 for GPTRefrash
 on:
   push:
-    branches: [release/0.2.5.261226]
+    branches: [release/0.2.6.261226]
 permissions:
   contents: write
 jobs:
@@ -41,7 +41,7 @@ jobs:
       - name: Keep verified binary output available for packaging retries
         uses: actions/upload-artifact@v7
         with:
-          name: GPTRefrash-0.2.5.261226-native
+          name: GPTRefrash-0.2.6.261226-native
           path: .github/gpt-portable/package/
           if-no-files-found: error
           retention-days: 1
@@ -53,12 +53,14 @@ jobs:
         run: |
           Push-Location package
           $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-          if ($LASTEXITCODE -or !$result.Contains('QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.5.261226')) { throw 'Current version or repository mismatch' }
+          if ($LASTEXITCODE -or !$result.Contains('QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.6.261226')) { throw 'Current version or repository mismatch' }
           Pop-Location
-      - name: Verify launcher and isolated profile
+      - name: Verify launcher, first-run component recovery and isolated profile
         run: |
           trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
+          . ./LocalSyncFixture.ps1
           $root = (Resolve-Path package).Path
+          New-LocalSyncFixture $root
           $p = Start-Process "$root/Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
           if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw 'Launcher failed' }
           for ($i = 0; $i -lt 60; $i++) {
@@ -68,10 +70,12 @@ jobs:
           }
           if ($i -eq 60) { throw 'No responsive application window with isolated profile' }
           Start-Sleep 5
+          Confirm-LocalSyncFixture $root
+          Write-Output '::notice::First-run local recovery succeeded with inert fixtures and a pinned updater'
           $window = $windows[0]
           $window.Refresh()
           if ($window.HasExited -or !$window.Responding -or $window.MainWindowHandle -eq 0) { throw 'Application did not stay responsive' }
-          if (!$window.MainWindowTitle.Contains('0.2.5.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
+          if (!$window.MainWindowTitle.Contains('0.2.6.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
           Write-Output "::notice::Window $($window.MainWindowTitle) responsive with isolated profile"
           $null = $window.CloseMainWindow()
           if (!$window.WaitForExit(8000)) { $window.Kill() }
