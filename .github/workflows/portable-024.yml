@@ -35,7 +35,11 @@ jobs:
           $test = [guid]::NewGuid().ToString()
           foreach ($path in $markers) { Set-Content -Encoding ascii -LiteralPath $path -Value $test }
           $install = cmd.exe /c Update-Portable.cmd -NonInteractive -NoLaunch | Out-String
-          if ($LASTEXITCODE -or !(Test-Path App/Snap.Hutao.Remastered.exe) -or !(Test-Path Snap.Hutao.Portable.exe)) { throw 'Could not install incremental package' }
+          $status = $LASTEXITCODE
+          foreach ($line in ($install -split [Environment]::NewLine | Where-Object { $_ } | Select-Object -Last 12)) {
+            Write-Output "::notice::$line"
+          }
+          if ($status -or !(Test-Path App/Snap.Hutao.Remastered.exe) -or !(Test-Path Snap.Hutao.Portable.exe)) { throw 'Could not install incremental package' }
           if ((Get-Content portable-version.txt -Raw).Trim() -ne '0.2.4.261226') { throw 'Version mismatch' }
           foreach ($path in $markers) {
             if ((Get-Content -LiteralPath $path -Raw).Trim() -ne $test) { throw "Data was not preserved at $path" }
