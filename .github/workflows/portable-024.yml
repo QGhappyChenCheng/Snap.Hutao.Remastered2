@@ -12,12 +12,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      fail-fast: true
-      max-parallel: 1
+      fail-fast: false
+      max-parallel: 3
       matrix:
         include:
-          - version: '0.2.8.261226'
-            launcher: '283a8171212468f8026dd15cfef4b9693089a70063c61bf41a99e49f64a25c89'
+          - version: '0.2.7.261226'
+            launcher: '35886838fd32c29d0ea4cdc8a56e76c5089c558cd34e438989511e9807b18bd1'
+          - version: '0.2.6.261226'
+            launcher: '3a438fb84a3a34aefd38f6e6ca44bd752cac8f99ae055c84d019e4148862190a'
+          - version: '0.2.5.261226'
+            launcher: '42aa7c38ff63a96a339836517756d45484a73cfaff0d4d6364fe7fc7bd8debc7'
+          - version: '0.2.4.261226'
+            launcher: 'ff2a6c83f9121c8b8cf8a8e4e8353010fc755c10b247c5a74de89051819ba957'
+          - version: '0.1.3.261225'
+            launcher: '8ef0770902e4639c926a14cf65e4a86d357c618d560d574d451cd2fe3df9f7ec'
     defaults:
       run:
         shell: bash
