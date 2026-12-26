@@ -192,7 +192,7 @@ def pack():
     seed_version = '0.2.7.261226'
     name = base.format(seed_version,'Full')
     subprocess.run(['gh','release','download','v'+seed_version,'-R',repo,'-p',name],check=True)
-    assert sha(name) == '9d6f9dc8ba97593c1bcb58acabb411ca6b0554c5d05d3cb901fd78404bdde98c'
+    assert sha(name) == '718993a734c826a7c07a3d9c1f9ab6290e8e718cb2ce4793ce1ba307cb7b3c91'
     with zipfile.ZipFile(name) as seed:
         note = Path('README-PORTABLE.txt').read_text(encoding='utf-8')
         assert version in note and '120 FPS' in note and '10–240 FPS' in note

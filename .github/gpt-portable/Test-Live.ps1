@@ -10,7 +10,7 @@ $prefix = "https://github.com/$repo/releases/download/$tag"
 $previousPrefix = "https://github.com/$repo/releases/download/v$previous"
 $work = Join-Path $env:RUNNER_TEMP "Hutao $Mode"
 $full = Join-Path $env:RUNNER_TEMP 'Hutao Full'
-$scriptHash = '28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f'
+$scriptHash = 'f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a'
 $offlineImages = 'App/BundledImages/manifest.json'
 $offlineMetadata = 'App/BundledMetadata/CHS/GenshinMetadata.hutaobin'
 
@@ -37,10 +37,10 @@ if ($Mode -eq 'Full') {
     Get-ReleaseFile "$prefix/Update-Portable.cmd" 'Update-Portable.cmd' $scriptHash
 } else {
     # Use actual 0.2.7 binaries with the same offline resources, verified above.
-    Get-ReleaseFile "$previousPrefix/Snap.Hutao.Remastered-$previous-Portable-Update-win-x64.zip" 'previous.zip' '2d9559b998c1febae97d7a3f236bac9257071c1ffdb4a3d50240df950b2a6fb9'
+    Get-ReleaseFile "$previousPrefix/Snap.Hutao.Remastered-$previous-Portable-Update-win-x64.zip" 'previous.zip' '8a6967b7bc4a3c84bf6c2d4d2687adb67c4fd207d39346afbf0f284c2e055b34'
     7z.exe x -y previous.zip | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot extract previous version' }
-    Assert-FileHash 'Update-Portable.cmd' '28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f'
+    Assert-FileHash 'Update-Portable.cmd' 'f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a'
     Assert-FileHash 'App/Snap.Hutao.Remastered.exe' '87c2ca52162e66a54ca5d895567bb57a53dee1ae1fb471cc571ba937e813e424'
     if ((Get-Content portable-version.txt -Raw).Trim() -ne $previous) { throw 'Wrong initial version' }
     foreach ($dir in 'BundledImages','BundledMetadata') {
@@ -82,7 +82,7 @@ if ($Mode -eq 'Full') {
 }
 if ((Get-Content portable-version.txt -Raw).Trim() -ne '0.2.8.261226') { throw 'Installed version mismatch' }
 Assert-FileHash 'App/Snap.Hutao.Remastered.exe' '6dbd9f93719d4281feaf03eae3b719b1c2bbaf754a4b75e74abcd1f5fea269c2'
-Assert-FileHash 'Snap.Hutao.Portable.exe' 'afd34994ed126b3f8f9eafee21b266c0a51be6a1811c54b11ab1bcbfe60bc125'
+Assert-FileHash 'Snap.Hutao.Portable.exe' '283a8171212468f8026dd15cfef4b9693089a70063c61bf41a99e49f64a25c89'
 Assert-FileHash 'Update-Portable.cmd' $scriptHash
 foreach ($binary in 'App/Snap.Hutao.Remastered.exe','Snap.Hutao.Portable.exe') {
     if ((Get-Item -LiteralPath $binary).VersionInfo.ProductVersion -ne '0.2.8.261226') { throw "Wrong product version for $binary" }
