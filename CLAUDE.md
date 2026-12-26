@@ -703,13 +703,15 @@ the build fails with `CS9275`); write a normal constructor in that case.
 
 ## 7. Working in This Repo
 
-- **Branches** — `dev` is the integration branch and the target for all PRs (local and
-  `origin/dev` exist; `alpha.yml` builds `dev` and PRs into `dev`, `canary.yml` builds everything
-  except `main`/`release`/`dependabot/**`). Canary uses `scripts/PrepareCanarySource.ps1` to merge
-  the exact triggering commit and other open, non-draft PR branches from this repository into
-  `dev`; it verifies trigger ancestry and records the compiled source commit in the run summary.
-  A feature-branch push is included even before its PR exists. `main` is the default/release branch; do not open PRs
-  against `main`. `backup`/`main-backup` are archival.
+- **GPTRefrash branches** — `main` hosts the public archive and documentation. The versioned
+  `release/` branches carry portable changes. Historical builds use `build/`. Check the
+  [contribution guide](CONTRIBUTING.md) before choosing a target. This fork has no `dev`.
+- **Canary** — source and build pushes on `main` and development branches use the event SHA.
+  `scripts/PrepareCanarySource.ps1` checks HEAD against that SHA without merging other branches.
+  Pushes on `release`, `release/**`, `build`, `build/**`, `dev` and `dependabot/**` skip Canary.
+  Run it manually on a branch for an unsigned x64 Native AOT MSIX and separate symbols.
+  Only a manual run on `main` can request CI test signing. Artifacts stay in Actions for seven
+  days. The portable release and upstream publishing workflows have separate entry points.
 - **Ignore build output** — `bin/`, `obj/`, `TestResults/` and the stray
   `src/Snap.Hutao.Remastered/{Snap.Hutao.Plugin.SDK,TestPlugin}/{bin,obj}` directories are
   artifacts, not sources.

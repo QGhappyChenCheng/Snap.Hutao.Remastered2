@@ -55,8 +55,8 @@ Search shortcuts: Package.appxmanifest for capabilities or identity, .editorconf
 
 ## Branching and PR policy (follow strictly)
 
-- Work on dev for feature and bug-fix branches; target PRs to dev.
-- CI builds dev (alpha workflow, on push and on PRs into dev) and every other branch except main, release, and dependabot/** (canary workflow). Alpha artifacts may be produced by CI for testing.
+- Check the destination in the [contribution guide](../CONTRIBUTING.md). GPTRefrash keeps the public archive and docs on `main` and maintains portable changes on versioned `release/` branches.
+- Canary builds the exact public source commit for eligible pushes and manual runs. Release, build, Dependabot and legacy `dev` pushes skip Canary. The inherited Alpha workflow still targets `dev`, which is absent from this fork.
 - Link issues with closing keywords in PR descriptions when appropriate, for example `Fixes #123`.
 
 ---
@@ -96,7 +96,7 @@ Use this order on a clean clone. Local build is recommended for rapid feedback b
 
 4) Package when needed
    - Use Visual Studio Publish or Package for MSIX.
-   - CI may also produce Alpha packages for dev. Local install of CI-signed packages can require installing the provided certificate.
+   - Canary artifacts are unsigned by default. Use GitHub Releases for the Windows portable application.
 
 5) Tests
    dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx

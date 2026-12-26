@@ -21,6 +21,14 @@ Choose the relevant form where available. Give the version in the title bar, Win
 
 The original contribution guide directed code changes to `dev` and its PR form mentioned `develop`. Neither branch is currently present in this fork. Verify the destination before you submit. Here, `main` preserves the archived application source and hosts the public documentation. Portable changes are maintained on versioned `release/` branches. Link the relevant discussion and include test results. GitHub [closing keywords](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests) can close linked issues when the work reaches the default branch.
 
+### Test a branch with Canary
+
+Open [Canary in GitHub Actions](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/actions/workflows/canary.yml), choose **Run workflow** and select a branch. The build checks out the exact commit recorded for that run. It uses the public Windows source on that branch. The portable release process can also use a separate private snapshot.
+
+- Source and build changes on `main` and development branches trigger Canary automatically. Documentation changes alone skip it. Pushes to `release`, `release/**`, `build`, `build/**`, `dev` and `dependabot/**` have separate rules and skip Canary. Start new branches from an updated branch tip so they inherit these filters.
+- The run summary identifies the commit, MSIX version and SHA-256. The x64 Native AOT MSIX and debug symbols are available under **Artifacts** for seven days. The default MSIX is unsigned and intended for inspection. CI test signing requires a manual run on `main` with the test certificate and password configured.
+- Canary leaves GitHub Releases, tags and the portable update feed unchanged. For a ready-to-use Windows build, choose the [latest portable release](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest).
+
 ### Rebuild the original documentation site
 
 The original [documentation site](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered.Docs) lives in a separate repository. These instructions apply if you have access to that project or a local copy. Install [Node.js 24](https://nodejs.org/en/download/), clone or open the repository and run `npm install` followed by `npm run docs:dev` from its root. Preview on port `5173`.
@@ -47,6 +55,14 @@ To add a language, [ask the documentation team](https://github.com/SnapHutaoRema
 ### 提交改动
 
 原贡献指南要求代码合入 `dev`，旧 PR 模板则写作 `develop`。本分支当前不存在这两个分支，提交前请核实目标。`main` 保留归档程序源码并承载公开文档，便携版修改在带版本号的 `release/` 分支维护。请附上相关讨论和验证结果。变更合入默认分支时，GitHub 可以根据[关联关键词](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests)自动关闭对应的议题。
+
+### 用 Canary 测试分支
+
+打开 [GitHub Actions 中的 Canary](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/actions/workflows/canary.yml)，点击 **Run workflow** 并选择分支。工作流会检出本次运行记录的确切提交，使用该分支的公开 Windows 源码构建。正式便携版还可能使用单独的私有快照。
+
+- `main` 和开发分支的源码或构建配置变更可自动触发 Canary。只改文档会跳过。向 `release`、`release/**`、`build`、`build/**`、`dev` 或 `dependabot/**` 推送时会跳过 Canary。新建分支时请从已更新的分支最新提交切出，以继承这些过滤规则。
+- 运行摘要列出提交、MSIX 版本和 SHA-256。x64 Native AOT 测试包与调试符号分别存放在 **Artifacts** 中，保留七天。默认 MSIX 未签名，仅供检查。如需 CI 测试签名，须在 `main` 手动触发并预先配置测试证书和密码。
+- Canary 保持 GitHub Releases、标签及便携版更新源不变。需要可直接使用的 Windows 程序时，请下载[最新正式便携版](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest)。
 
 ### 在本机运行原文档站
 
