@@ -1,90 +1,65 @@
+# build.cake uses the workflow name to select the isolated Canary package identity.
 name: Snap Hutao Remastered Canary
 on:
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign with the CI test certificate and build AppPackages (main only)
+        type: boolean
+        default: false
   push:
     branches-ignore:
-      - main
       - release
-      - dependabot/**
-    paths-ignore:
-      - '.gitattributes'
-      - '.github/**'
-      - '.gitignore'
-      - '.gitmodules'
-      - '**.md'
-      - 'LICENSE'
-      - '**.yml'
+      - 'release/**'
+      - build
+      - 'build/**'
+      - 'dependabot/**'
+      - dev
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tools/**'
+      - 'res/**'
+      - 'build.cake'
+      - 'build-runtime.cake'
+      - '.config/dotnet-tools.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - 'NuGet.Config'
+      - '.github/workflows/canary.yml'
+      - '!**.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gptrefrash-canary-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  prepare:
-    name: Prepare shared Canary source
-    runs-on: windows-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      continue: ${{ steps.merge.outputs.continue }}
-      source-sha: ${{ steps.merge.outputs.source-sha }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Merge all branches into dev locally
-        id: merge
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./scripts/PrepareCanarySource.ps1
-      - name: Bundle the exact merged source
-        if: ${{ steps.merge.outputs.continue == 'true' }}
-        shell: pwsh
-        run: |
-          git bundle create "$env:RUNNER_TEMP/source.bundle" HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot bundle prepared Canary source' }
-      - name: Share prepared source with both runtimes
-        if: ${{ steps.merge.outputs.continue == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: Canary-Prepared-Source
-          path: ${{ runner.temp }}/source.bundle
-          if-no-files-found: error
-          retention-days: 1
-
   build:
-    needs: prepare
-    if: ${{ needs.prepare.outputs.continue == 'true' }}
     name: Build Native AOT
+    if: github.ref_type == 'branch' && !github.event.deleted
     runs-on: windows-latest
-    permissions:
-      contents: read
-      pull-requests: read
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SIGN_CANARY: ${{ github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/main' }}
     steps:
-      - name: Checkout
+      - name: Check out the event commit
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - name: Download prepared Canary source
-        uses: actions/download-artifact@v8
-        with:
-          name: Canary-Prepared-Source
-          path: ${{ runner.temp }}/canary-source
-
-      - name: Check out the shared merged commit
-        shell: pwsh
+      - name: Verify the exact Canary source
+        run: ./scripts/PrepareCanarySource.ps1
         env:
-          SOURCE_SHA: ${{ needs.prepare.outputs.source-sha }}
-        run: |
-          git fetch "$env:RUNNER_TEMP/canary-source/source.bundle" HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch prepared Canary source' }
-          git checkout --detach $env:SOURCE_SHA
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot check out prepared Canary source' }
-          if ((git rev-parse HEAD) -ne $env:SOURCE_SHA) { throw 'Canary source mismatch' }
+          SIGN_REQUESTED: ${{ inputs.sign }}
 
       - name: Prepare optional bundled image snapshot
-        if: ${{ needs.prepare.outputs.continue == 'true' }}
-        shell: pwsh
         run: ./scripts/Get-BundledImages.ps1
         env:
           BUNDLED_IMAGES_ENABLE: ${{ vars.BUNDLED_IMAGES_ENABLE }}
@@ -93,77 +68,84 @@ jobs:
           BUNDLED_IMAGES_SHA256: ${{ vars.BUNDLED_IMAGES_SHA256 }}
 
       - name: Setup .NET
-        if: ${{ needs.prepare.outputs.continue == 'true' }}
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11
+          dotnet-version: '11'
 
-      - name: Cache NuGet packages
-        if: ${{ needs.prepare.outputs.continue == 'true' }}
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/Snap.Hutao.Remastered.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+      - name: Run Release tests and check view model bindings
+        run: |
+          # This historical probe only requests the retired upstream download service.
+          $filter = 'FullyQualifiedName!=Snap.Hutao.Remastered.Test.BaseClassLibrary.HttpClientTest.RedirectionHeaderTest'
+          Write-Output '::notice::Excluded only the retired upstream download probe (RedirectionHeaderTest)'
+          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test -c Release --filter $filter --logger "trx;LogFileName=canary.trx" --results-directory "$env:RUNNER_TEMP/tests" -- RunConfiguration.TreatNoTestsAsError=true
+          if ($LASTEXITCODE) { throw 'Canary tests failed' }
+          $counts = ([xml](Get-Content "$env:RUNNER_TEMP/tests/canary.trx" -Raw)).TestRun.ResultSummary.Counters
+          if ([int]$counts.passed -lt 1) { throw 'No passing tests' }
+          Write-Output "::notice::Canary tests passed=$($counts.passed) skipped=$($counts.notExecuted)"
+          ./scripts/Test-ViewModelBindingDeclarations.ps1
 
-      - name: Cake (MSIX)
-        if: ${{ needs.prepare.outputs.continue == 'true' }}
+      - name: Restore Cake
+        run: dotnet tool restore
+
+      - name: Build Canary MSIX
         id: cake
-        shell: pwsh
-        run: dotnet tool restore && dotnet cake --publishAot=true --enableCanaryAppPackages=true
         env:
-          CERTIFICATE: ${{ secrets.CERTIFICATE }}
-          PW: ${{ secrets.PW }}
+          CERTIFICATE: ${{ env.SIGN_CANARY == 'true' && secrets.CERTIFICATE || '' }}
+          PW: ${{ env.SIGN_CANARY == 'true' && secrets.PW || '' }}
+        run: |
+          if ($env:SIGN_CANARY -eq 'true') {
+            if (!$env:CERTIFICATE -or !$env:PW) { throw 'Signed Canary requires the CI test certificate and password' }
+            try {
+              dotnet cake --publishAot=true --enableCanaryAppPackages=true
+              if ($LASTEXITCODE) { throw 'Signed Canary build failed' }
+              ./scripts/Export-PackageCertificate.ps1 -PfxPath 'temp.pfx' -OutputPath 'temp-code-signing.cer'
+            } finally {
+              Remove-Item -LiteralPath 'temp.pfx' -Force -ErrorAction SilentlyContinue
+            }
+          } else {
+            dotnet cake --publishAot=true --unsignedCanary=true | Tee-Object -FilePath "$env:RUNNER_TEMP/canary.log"
+            if ($LASTEXITCODE) {
+              Select-String -Path "$env:RUNNER_TEMP/canary.log" -Pattern '\berror\b|0x800[0-9a-f]+' |
+                Select-Object -Last 5 | ForEach-Object { Write-Output "::error::$($_.Line)" }
+              throw 'Unsigned Canary build failed'
+            }
+          }
+
+      - name: Verify package identity, version and symbols
+        run: ./scripts/Test-CanaryPackage.ps1 -Version $env:PACKAGE_VERSION -Signed:($env:SIGN_CANARY -eq 'true')
+        env:
+          PACKAGE_VERSION: ${{ steps.cake.outputs.version }}
 
       - name: Upload Native AOT MSIX symbols
         uses: actions/upload-artifact@v7
         with:
           name: NativeAOT-MSIX-Symbols-${{ steps.cake.outputs.version }}
-          path: ${{ github.workspace }}/artifacts/nativeaot-symbols/Snap.Hutao.Remastered.pdb
+          path: artifacts/nativeaot-symbols/Snap.Hutao.Remastered.pdb
           if-no-files-found: error
+          retention-days: 7
 
-      - name: Upload signed msix
-        if: ${{ success() && needs.prepare.outputs.continue == 'true' }}
+      - name: Upload Canary MSIX (Actions only)
         uses: actions/upload-artifact@v7
         with:
-          name: Snap.Hutao.Remastered.Canary-${{ steps.cake.outputs.version }}
-          path: ${{ github.workspace }}/src/output/Snap.Hutao.Remastered.Canary-${{ steps.cake.outputs.version }}.msix
+          name: Snap.Hutao.Remastered.Canary-${{ steps.cake.outputs.version }}-${{ env.SIGN_CANARY == 'true' && 'signed' || 'unsigned' }}
+          path: src/output/Snap.Hutao.Remastered.Canary-${{ steps.cake.outputs.version }}.msix
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Upload Canary AppPackages (GitHub artifact only)
-        if: ${{ success() && needs.prepare.outputs.continue == 'true' }}
+      - name: Upload signed Canary AppPackages (Actions only)
+        if: env.SIGN_CANARY == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Canary-AppPackages
-          path: ${{ github.workspace }}/AppPackages/Canary
+          path: AppPackages/Canary
           if-no-files-found: error
+          retention-days: 7
 
-      - name: Export sideload trust certificate
-        if: ${{ success() && needs.prepare.outputs.continue == 'true' }}
-        shell: pwsh
-        run: ./scripts/Export-PackageCertificate.ps1 -PfxPath 'temp.pfx' -OutputPath 'temp-code-signing.cer'
-        env:
-          PW: ${{ secrets.PW }}
-
-      - name: Upload code-signing certificate
-        if: ${{ success() && needs.prepare.outputs.continue == 'true' }}
+      - name: Upload the public CI test certificate
+        if: env.SIGN_CANARY == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Snap.Hutao.Remastered.Canary-SnapHutaoRemasteringProject-${{ steps.cake.outputs.version }}
-          path: ${{ github.workspace }}/temp-code-signing.cer
-
-      - name: Add summary
-        if: ${{ success() && needs.prepare.outputs.continue == 'true' }}
-        shell: pwsh
-        run: |
-          $summary = "
-          构建模式：Native AOT
-
-          > [!WARNING]
-          > 该版本是由 CI 程序自动打包生成的 Canary 测试版本，包含新功能原型及问题修复
-
-          > [!IMPORTANT]
-          > 直接旁加载 MSIX 时，请将 SnapHutaoRemasteringProject 工件中的证书安装到 **受信任的人员（TrustedPeople）** 存储
-          "
-
-          echo $summary >> $Env:GITHUB_STEP_SUMMARY
+          path: temp-code-signing.cer
+          if-no-files-found: error
+          retention-days: 7
