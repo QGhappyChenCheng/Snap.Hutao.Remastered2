@@ -3,10 +3,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>Snap.Hutao.Portable</AssemblyName>
-    <Version>0.2.8</Version>
+    <Version>0.2.9</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
-    <InformationalVersion>0.2.8.261226</InformationalVersion>
+    <InformationalVersion>0.2.9.261226</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>Logo.ico</ApplicationIcon>
     <DefineConstants Condition="Exists('PortableLocalSync.cs')">$(DefineConstants);LOCAL_SYNC</DefineConstants>

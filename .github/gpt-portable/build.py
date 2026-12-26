@@ -2,8 +2,8 @@ import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib
 from pathlib import Path
 from portable_tools import current_script, prepare_launcher
 repo = 'QGhappycc/Snap.Hutao.Remastered-GPTRefrash'
-tag = 'v0.2.8.261226'
-api = 'repos/' + repo + '/releases/498252442'
+tag = 'v0.2.9.261226'
+api = 'repos/' + repo + '/releases/498417483'
 cmd = 'Update-Portable.cmd'
 exe = 'Snap.Hutao.Portable.exe'
 def sha(p):
@@ -12,7 +12,7 @@ def sha(p):
 
 def draft():
     obj=json.loads(subprocess.check_output(['gh','api',api]))
-    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='09a713eff532f47af0b27d03682f3aac2544c309'
+    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='97fd2c36790a90d47118f4243db5e3db0af83b6d'
     return obj
 
 def announce(body):
@@ -33,7 +33,7 @@ def receive():
             return
     raise TimeoutError('Waiting for release files')
 
-version = '0.2.8.261226'
+version = '0.2.9.261226'
 prev = '0.1.3.261225'
 base = 'Snap.Hutao.Remastered-{}-Portable-{}-win-x64.zip'
 source = Path(os.environ.get('RUNNER_TEMP', '.')) / 'gpt-src'
@@ -89,7 +89,7 @@ def prepare():
     assert url.startswith('https://codeload.github.com/')
     with urllib.request.urlopen(url, timeout=120) as src, open('source.zip','wb') as f:
         shutil.copyfileobj(src, f, 1024*1024)
-    assert sha('source.zip') == 'd39aae7023e6123ebbd4f20252958a4f608589f3d065a939e2f03e498abb495c'
+    assert sha('source.zip') == 'd12aabe55a8bb9cee8c21f162ecb0a644e4e28e47e6051d67c830df9d5129e9c'
     with zipfile.ZipFile('source.zip') as z:
         assert z.comment == b'89b2d3ce6f22aa0e49a3cf3824c8ec9941267091'
         temp = source.parent / 'snapshot'
@@ -100,6 +100,15 @@ def prepare():
     launcher = source / '.github/portable'
     numeric = lambda v: ', '.join(v.split('.')).encode()
     replace(app/'Core/HutaoRuntime.cs', numeric(prev), numeric(version))
+    # Overlay only the public changelog provider, not the global service domains.
+    provider = Path('UI/Xaml/View/Window/WebView2/UpdateLogContentProvider.cs')
+    public = Path(__file__).resolve().parents[2] / 'src/Snap.Hutao.Remastered/Snap.Hutao.Remastered'
+    shutil.copyfile(public / provider, app / provider)
+    text = (app / provider).read_text(encoding='utf-8')
+    assert f'https://github.com/{repo}/releases/latest' in text
+    assert 'CoreWebView2.Navigate(ReleaseNotesUrl)' in text and 'statements/latest.html' not in text
+    assert 'IServerDomainService' not in text and 'OnInitialNavigationCompleted' in text
+    print('::notice::Startup WebView2 changelog points to the current GPTRefrash release')
     # Use the same updater inside the two ZIPs and as a standalone download.
     updater = current_script()
     assert b'https://api.github.com/repositories/$RepositoryId/releases/latest' in updater
@@ -131,7 +140,7 @@ def run(*args, log='build.log'):
         print('::error::Build step failed: '+str(args[0:2])+' '+str(codes))
         # Only report locations of diagnostics in the release UI, never private logs.
         errors_seen = set()
-        for location in re.finditer(r'(LaunchGamePage\.xaml|OverlayView\.xaml|LaunchOptions\.FrameRate\.cs|FrameRatePreference\.cs|LaunchGamePresetSettings\.FrameRate\.cs)\((\d+),\s*(\d+)\)[^\r\n]*?\b((?:WMC|CS)\d{3,6})\b', errors):
+        for location in re.finditer(r'(UpdateLogContentProvider\.cs|LaunchGamePage\.xaml|OverlayView\.xaml|LaunchOptions\.FrameRate\.cs|FrameRatePreference\.cs|LaunchGamePresetSettings\.FrameRate\.cs)\((\d+),\s*(\d+)\)[^\r\n]*?\b((?:WMC|CS)\d{3,6})\b', errors):
             if location.groups() not in errors_seen and len(errors_seen) < 8:
                 errors_seen.add(location.groups())
                 print(f'::error::{location[4]} in {location[1]} at {location[2]},{location[3]}')
@@ -176,10 +185,18 @@ def validate():
         for item in z.infolist():
             if not item.filename.lower().endswith('.pdb'):
                 z.extract(item,app)
+    binary = (app/'Snap.Hutao.Remastered.exe').read_bytes()
+    assert f'https://github.com/{repo}/releases/latest'.encode('utf-16le') in binary
+    assert '/statements/latest.html'.encode('utf-16le') not in binary
+    print('::notice::Verified GitHub release URL in Native AOT executable and absence of legacy changelog path')
     run('pwsh','-NoProfile','-File','scripts/Test-NativePublish.ps1','-PublishDirectory',str(app))
 
 def launcher_files():
     run('dotnet','publish','.github/portable/Portable.csproj','-c','Release','-r','win-x64','-o',str(bundle))
+    launcher = (bundle/exe).read_bytes()
+    assert sha(source/'scripts'/cmd).encode('utf-16le') in launcher
+    assert repo.encode('utf-16le') in launcher and '1508607949'.encode('utf-16le') in launcher
+    print('::notice::Verified launcher repository ID and exact bundled updater pin')
     shutil.copyfile(source/'LICENSE',bundle/'LICENSE.txt')
     for name in ['Prepare-OfflineContentDelivery.py',cmd]:
         shutil.copyfile(source/'scripts'/name,bundle/name)
@@ -189,10 +206,10 @@ def pack():
     output.mkdir()
     # Copy only the unchanged offline data and MIT component from the public
     # GPTRefrash predecessor, never the updater or a legacy local component.
-    seed_version = '0.2.7.261226'
+    seed_version = '0.2.8.261226'
     name = base.format(seed_version,'Full')
     subprocess.run(['gh','release','download','v'+seed_version,'-R',repo,'-p',name],check=True)
-    assert sha(name) == '718993a734c826a7c07a3d9c1f9ab6290e8e718cb2ce4793ce1ba307cb7b3c91'
+    assert sha(name) == 'b51b1c3e33ee200dc554ca329cca40c1fd53b6808311d7f4a99c2967e755b3e6'
     with zipfile.ZipFile(name) as seed:
         note = Path('README-PORTABLE.txt').read_text(encoding='utf-8')
         assert version in note and '120 FPS' in note and '10–240 FPS' in note

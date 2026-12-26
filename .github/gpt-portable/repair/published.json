@@ -1,0 +1,62 @@
+{
+  "0.1.3.261225": {
+    "application": "c10b4b6e51f225e100962f35e763bb551c0be3cad158a0fb3f32b489092556a1",
+    "assets": {
+      "SHA256SUMS.txt": "8b52f14fc5d636f4d1c905098a423ef2320add7ab927ba77267d4edd14d762d1",
+      "Snap.Hutao.Remastered-0.1.3.261225-Portable-Full-win-x64.zip": "2dd3a469446f5605a91104a5ae00fb2966f6c5365aeb2dc9d3f29ff655084981",
+      "Snap.Hutao.Remastered-0.1.3.261225-Portable-Update-win-x64.zip": "ef256fd775950a20502f06af638ced8b438a229f41e4c5b7672a6ff0a7debc58",
+      "Update-Portable.cmd": "406684800b26e74fc6ee5aa5c16ed165950b5bee4f8252eee676ee47c1e9fa00"
+    },
+    "launcher": "8ef0770902e4639c926a14cf65e4a86d357c618d560d574d451cd2fe3df9f7ec"
+  },
+  "0.2.4.261226": {
+    "application": "c9d9f366d07375cd71974158b47578e7c0b89cd77fda3bb82637782ead051789",
+    "assets": {
+      "SHA256SUMS.txt": "4d8abbcbf59dac974e8e3c3b3f0e8a1a3ea470afbcdf9c0cc97e584f7251da32",
+      "Snap.Hutao.Remastered-0.2.4.261226-Portable-Full-win-x64.zip": "112cdbb91f0e88cb7d9c250db1feb37c953fae91f8e810138becc9d25bc1d515",
+      "Snap.Hutao.Remastered-0.2.4.261226-Portable-Update-win-x64.zip": "61d91c3856381d46355df397d7a6f56c9f1647878833600f6d7cf4163fdc7ccc",
+      "Update-Portable.cmd": "406684800b26e74fc6ee5aa5c16ed165950b5bee4f8252eee676ee47c1e9fa00"
+    },
+    "launcher": "ff2a6c83f9121c8b8cf8a8e4e8353010fc755c10b247c5a74de89051819ba957"
+  },
+  "0.2.5.261226": {
+    "application": "bf9923f667412c77b251b1d9c4af1e0459bbd367795e15acd800081dd1d73cfd",
+    "assets": {
+      "SHA256SUMS.txt": "90c1f696a78ea2cde7b89feb6a02148d5ae612939090016df19e65613bbf4d3b",
+      "Snap.Hutao.Remastered-0.2.5.261226-Portable-Full-win-x64.zip": "be08bda7e389edbffd3594f9897028bb1626763061e650561a8f7e8dd7e97deb",
+      "Snap.Hutao.Remastered-0.2.5.261226-Portable-Update-win-x64.zip": "001bf46f8d514655ef04e5c775e439556c3a771c18d08b6f13e44302441a72c5",
+      "Update-Portable.cmd": "b032b6bd662a6ef8af78a2dc77fd2a3da4debdd10e419a54c7b974f224244fe9"
+    },
+    "launcher": "42aa7c38ff63a96a339836517756d45484a73cfaff0d4d6364fe7fc7bd8debc7"
+  },
+  "0.2.6.261226": {
+    "application": "d82cca7f53d2c4e667d01987af16b493bfb505759189799838ff20931b8870f6",
+    "assets": {
+      "SHA256SUMS.txt": "661dea7d21b95cd8e0189a427def4f9c0a5a3030a66964f83431d79ae2a486ad",
+      "Snap.Hutao.Remastered-0.2.6.261226-Portable-Full-win-x64.zip": "cec165710dc016288c3c91750915bf4e740693bcb06979a1b87f9af426aa7f45",
+      "Snap.Hutao.Remastered-0.2.6.261226-Portable-Update-win-x64.zip": "1ab70bf86b10c7a48a71fcac2d13920a5e4b15b567f384655585f018835d34e0",
+      "Update-Portable.cmd": "f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a"
+    },
+    "launcher": "3a438fb84a3a34aefd38f6e6ca44bd752cac8f99ae055c84d019e4148862190a"
+  },
+  "0.2.7.261226": {
+    "application": "87c2ca52162e66a54ca5d895567bb57a53dee1ae1fb471cc571ba937e813e424",
+    "assets": {
+      "SHA256SUMS.txt": "750b92355c5c22efad050bf8849a8e57a479999a248e72fe43f5415e0dabf0b2",
+      "Snap.Hutao.Remastered-0.2.7.261226-Portable-Full-win-x64.zip": "718993a734c826a7c07a3d9c1f9ab6290e8e718cb2ce4793ce1ba307cb7b3c91",
+      "Snap.Hutao.Remastered-0.2.7.261226-Portable-Update-win-x64.zip": "8a6967b7bc4a3c84bf6c2d4d2687adb67c4fd207d39346afbf0f284c2e055b34",
+      "Update-Portable.cmd": "f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a"
+    },
+    "launcher": "35886838fd32c29d0ea4cdc8a56e76c5089c558cd34e438989511e9807b18bd1"
+  },
+  "0.2.8.261226": {
+    "application": "6dbd9f93719d4281feaf03eae3b719b1c2bbaf754a4b75e74abcd1f5fea269c2",
+    "assets": {
+      "SHA256SUMS.txt": "26df8dd072bc1d51bed3fa307a479a184ec2a0cdc9a92486e418d9e7aad1c436",
+      "Snap.Hutao.Remastered-0.2.8.261226-Portable-Full-win-x64.zip": "b51b1c3e33ee200dc554ca329cca40c1fd53b6808311d7f4a99c2967e755b3e6",
+      "Snap.Hutao.Remastered-0.2.8.261226-Portable-Update-win-x64.zip": "9b23a093faa031026dc9f9c3e94d4e375f42686ea8b0b828dbb7cf20e7a0cbce",
+      "Update-Portable.cmd": "f5c9b9946b8852872ecab0a3707410326e4f51bc59a16e0590bdad51d4f8568a"
+    },
+    "launcher": "283a8171212468f8026dd15cfef4b9693089a70063c61bf41a99e49f64a25c89"
+  }
+}

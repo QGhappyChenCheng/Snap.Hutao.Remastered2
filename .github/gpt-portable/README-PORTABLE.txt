@@ -1,4 +1,4 @@
-Snap Hutao Remastered · GPTRefrash 0.2.8.261226
+Snap Hutao Remastered · GPTRefrash 0.2.9.261226
 Windows x64 portable edition
 English / 简体中文
 
@@ -21,7 +21,8 @@ FOV and the option to disable character transparency default to off in new profi
 Use the existing launch or Windows display controls for window mode, resolution, monitor and HDR. Third-party software may affect game compatibility and account safety. Follow the game's terms of use.
 
 Updates and local resources
-Run Update-Portable.cmd from the portable folder. Both the script and the launcher use
+After an upgrade, the built-in release notes window loads the latest GPTRefrash release on GitHub. If the page cannot load, retry or open it in your browser. You can close the window and continue using the app.
+Run Update-Portable.cmd from the portable folder. The launcher and updater use GitHub repository ID 1508607949 to find releases, with this address as a fallback.
 https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest
 The updater verifies the package's SHA-256 before installation. A missing or mismatched checksum stops the update. The smaller Update package reuses local images and metadata. Use Full for the first installation or to restore missing resources. The included offline snapshot is for 7.3. Sign-in, gameplay and live data require an internet connection.
 The updater preserves valid local components and looks in common Snap Hutao folders for missing files. It verifies copied files and updates the local SHA-256 list. On the first start after using the 0.2.5 updater, the launcher can complete the missing synchronization step. Running the script again also retries this check on the current version.
@@ -52,7 +53,8 @@ https://github.com/34736384/genshin-fps-unlock/releases/tag/v3.6.1
 窗口模式、分辨率、显示器和 HDR 可在启动选项或系统设置中调整。第三方工具可能影响游戏兼容性和账号安全，请遵守游戏使用条款。
 
 更新和本地资源
-在便携版根目录运行 Update-Portable.cmd。启动器和脚本都从以下仓库检查更新。
+升级后，内置更新日志窗口打开本仓库最新的 GitHub 发布页。若页面加载失败，可以重试、在浏览器中打开，或关闭窗口继续使用工具。
+在便携版根目录运行 Update-Portable.cmd 即可更新。启动器和脚本会优先按 GitHub 仓库编号 1508607949 查询，必要时通过以下地址检查更新。
 https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest
 脚本在安装前核对 SHA-256，缺少校验值或不匹配时停止。增量包复用本地图片和元数据。首次安装或缺少资源时请选择完整包。随包附带 7.3 离线快照，登录、游戏和实时数据仍需联网。
 脚本会保留已有的有效组件，从本机常见胡桃目录查找缺失文件，核对复制结果并更新本地 SHA-256 清单。通过 0.2.5 旧脚本升级后，启动器会在首次运行时补做同步。已经是最新版时也可以重新运行脚本重试。

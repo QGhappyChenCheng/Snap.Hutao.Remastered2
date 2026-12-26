@@ -93,7 +93,7 @@ $db = Join-Path $profileRoot 'Userdata.db'
 $settings = Join-Path $profileRoot 'settings.json'
 $elevateKey = 'Snap::Hutao::Application::Elevation::AutoRestartAsAdmin'
 $countKey = 'Snap::Hutao::Application::LaunchTimes'
-$version = if ($Mode -eq 'Control') { '0.2.7.261226' } else { '0.2.8.261226' }
+$version = if ($Mode -eq 'Control') { '0.2.8.261226' } else { '0.2.9.261226' }
 if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'Unexpected release' }
 if (!(Test-Path "$profileRoot\marker.txt")) { throw 'Missing test marker' }
 if ($Mode -ne 'Update' -and ((Test-Path $db) -or (Test-Path $settings))) { throw 'Existing application data on clean run' }

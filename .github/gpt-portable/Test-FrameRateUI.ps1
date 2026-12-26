@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $folder = if ($Mode -eq 'Previous') { 'Update' } else { $Mode }
 $root = Join-Path $env:RUNNER_TEMP "Hutao $folder"
 if (!$env:GITHUB_ACTIONS -or !$env:RUNNER_TEMP -or !(Test-Path "$root\Snap.Hutao.Data\marker.txt")) { throw 'Missing hosted worker fixture' }
-$version = if ($Mode -eq 'Previous') { '0.2.7.261226' } else { '0.2.8.261226' }
+$version = if ($Mode -eq 'Previous') { '0.2.8.261226' } else { '0.2.9.261226' }
 $profileDb = Join-Path $root 'Snap.Hutao.Data\Userdata.db'
 $launcher = Join-Path $root 'Snap.Hutao.Portable.exe'
 $mainExe = Join-Path $root 'App\Snap.Hutao.Remastered.exe'
@@ -47,7 +47,7 @@ if ($Mode -ne 'Update') {
 }
 if ($Mode -eq 'Previous') {
     Set-DisposableCase 'previous'
-    Write-Output '::notice::Initialized a genuine 0.2.7 profile with admin opt-out, independent FPS and saved 144/30 FPS'
+    Write-Output '::notice::Initialized a genuine 0.2.8 profile with admin opt-out, independent FPS and saved 144/30 FPS'
     return
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
