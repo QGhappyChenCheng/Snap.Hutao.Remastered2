@@ -1,4 +1,4 @@
-name: Validate GPTRefrash 0.2.6.261226 public Windows installs
+name: Validate GPTRefrash 0.2.6.261226 archive and live upgrade
 on:
   push:
     branches: [release/0.2.6.261226]
@@ -6,17 +6,26 @@ permissions:
   contents: read
 jobs:
   check:
+    if: github.repository_id == '1508607949'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: .github/gpt-portable
-      - name: Install full package from the public release with the new updater
+          sparse-checkout: |
+            .github/ci
+            .github/gpt-portable
+      - name: Check both live package choices and upgrade the archived installation to Latest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./.github/ci/Test-ArchivedUpdater.ps1 -Version '0.2.6.261226' -ManifestHash '661dea7d21b95cd8e0189a427def4f9c0a5a3030a66964f83431d79ae2a486ad'
+      - name: Replay the full installation using the published archive tag
         shell: powershell
         run: ./.github/gpt-portable/Test-Live.ps1 -Mode Full
-      - name: Use the 0.2.5 updater to upgrade the previous portable installation
+      - name: Use the 0.2.5 updater to replay the archived incremental installation
         shell: powershell
         run: ./.github/gpt-portable/Test-Live.ps1 -Mode Update
       - name: Check both installed frame rate inputs and overlay sliders
