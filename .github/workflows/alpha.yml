@@ -1,55 +1,68 @@
+# build.cake selects the Alpha identity by workflow name.
 name: Snap Hutao Remastered Alpha
 on:
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the manual Alpha build with the CI test certificate (main only)
+        type: boolean
+        default: false
   push:
-    branches: [ dev ]
-    paths-ignore:
-      - '.gitattributes'
-      - '.github/**'
-      - '.gitignore'
-      - '.gitmodules'
-      - '**.md'
-      - 'LICENSE'
-      - '**.yml'
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tools/**'
+      - 'res/**'
+      - 'build.cake'
+      - 'build-runtime.cake'
+      - '.config/dotnet-tools.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - 'NuGet.Config'
+      - '.github/workflows/alpha.yml'
+      - '!**.md'
   pull_request:
-    branches: [ dev ]
-    paths-ignore:
-      - '.gitattributes'
-      - '.github/**'
-      - '.gitignore'
-      - '.gitmodules'
-      - '**.md'
-      - 'LICENSE'
-      - '**.yml'
-      - '**.resx'
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tools/**'
+      - 'res/**'
+      - 'build.cake'
+      - 'build-runtime.cake'
+      - '.config/dotnet-tools.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - 'NuGet.Config'
+      - '.github/workflows/alpha.yml'
+      - '!**.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gptrefrash-alpha-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   test:
-    name: Full test suite (${{ matrix.configuration }})
+    name: Windows tests (${{ matrix.configuration }})
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 25
-    permissions:
-      contents: read
     strategy:
       fail-fast: false
       matrix:
         configuration: [Debug, Release]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@v7
         with:
-          dotnet-version: 11
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/Snap.Hutao.Remastered.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          dotnet-version: '11'
 
       - name: Build test project
         shell: pwsh
@@ -63,35 +76,44 @@ jobs:
           dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test/Snap.Hutao.Remastered.Test.csproj -c ${{ matrix.configuration }} --no-build --list-tests | Tee-Object -FilePath "$env:RUNNER_TEMP/test-discovery.txt"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run complete test suite
-        id: tests
+      - name: Run Windows tests (excluding the retired upstream download probe)
         shell: pwsh
         run: |
-          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test/Snap.Hutao.Remastered.Test.csproj -c ${{ matrix.configuration }} --no-build --logger "trx;LogFileName=full-tests.trx" --results-directory "$env:RUNNER_TEMP/test-results" -- RunConfiguration.TreatNoTestsAsError=true
+          $filter = 'FullyQualifiedName!=Snap.Hutao.Remastered.Test.BaseClassLibrary.HttpClientTest.RedirectionHeaderTest'
+          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test/Snap.Hutao.Remastered.Test.csproj -c ${{ matrix.configuration }} --no-build --filter $filter --logger "trx;LogFileName=full-tests.trx" --results-directory "$env:RUNNER_TEMP/test-results" -- RunConfiguration.TreatNoTestsAsError=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $counts = ([xml](Get-Content "$env:RUNNER_TEMP/test-results/full-tests.trx" -Raw)).TestRun.ResultSummary.Counters
+          if ([int]$counts.passed -lt 1) { throw 'No passing tests' }
+          Write-Output "::notice::${{ matrix.configuration }} passed=$($counts.passed) skipped=$($counts.notExecuted), excluding RedirectionHeaderTest"
 
       - name: Upload test discovery and results
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: alpha-full-test-results-${{ matrix.configuration }}
+          name: alpha-test-results-${{ matrix.configuration }}
           path: |
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-discovery.txt
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7
 
+  # Canary already builds on source pushes. Package Alpha only when requested on main.
   build:
     name: Build Native AOT
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository_id == '1508607949'
     runs-on: windows-latest
-    outputs:
-      version: ${{ steps.cake.outputs.version }}
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Prepare optional bundled image snapshot
-        shell: pwsh
         run: ./scripts/Get-BundledImages.ps1
         env:
           BUNDLED_IMAGES_ENABLE: ${{ vars.BUNDLED_IMAGES_ENABLE }}
@@ -102,147 +124,92 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11
+          dotnet-version: '11'
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/Snap.Hutao.Remastered.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+      - name: Restore Cake
+        run: dotnet tool restore
 
-      - name: Cake (MSIX)
+      - name: Build Alpha MSIX
         id: cake
-        shell: pwsh
-        run: dotnet tool restore && dotnet cake --publishAot=true
         env:
-          VERSION_API_TOKEN: ${{ secrets.VERSION_API_TOKEN }}
-          CERTIFICATE: ${{ secrets.CERTIFICATE }}
-          PW: ${{ secrets.PW }}
+          SIGN_ALPHA: ${{ inputs.sign }}
+          CERTIFICATE: ${{ inputs.sign && secrets.CERTIFICATE || '' }}
+          PW: ${{ inputs.sign && secrets.PW || '' }}
+        run: |
+          if ($env:SIGN_ALPHA -eq 'true') {
+            if (!$env:CERTIFICATE -or !$env:PW) { throw 'Signed Alpha requires the CI test certificate and password' }
+            try {
+              dotnet cake --publishAot=true
+              if ($LASTEXITCODE) { throw 'Signed Alpha build failed' }
+              ./scripts/Export-PackageCertificate.ps1 -PfxPath 'temp.pfx' -OutputPath 'temp-code-signing.cer'
+            } finally {
+              Remove-Item -LiteralPath 'temp.pfx' -Force -ErrorAction SilentlyContinue
+            }
+          } else {
+            dotnet cake --publishAot=true --unsignedAlpha=true
+            if ($LASTEXITCODE) { throw 'Unsigned Alpha build failed' }
+          }
 
-      - name: Upload Native AOT MSIX symbols
+      - name: Check Alpha identity and signing mode
+        env:
+          VERSION: ${{ steps.cake.outputs.version }}
+          SIGN_ALPHA: ${{ inputs.sign }}
+        run: |
+          $path = "src/output/Snap.Hutao.Remastered.Alpha-$env:VERSION.msix"
+          $package = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $path).Path)
+          try {
+            $reader = [IO.StreamReader]::new($package.GetEntry('AppxManifest.xml').Open())
+            try { $identity = ([xml]$reader.ReadToEnd()).Package.Identity }
+            finally { $reader.Dispose() }
+            if ($identity.Name -ne '7f0db578-026f-4e0b-a75b-d5d06bb0a74c' -or
+                $identity.Publisher -ne 'CN=SnapHutaoRemasteringProject CI' -or
+                $identity.ProcessorArchitecture -ne 'x64' -or $identity.Version -ne $env:VERSION) {
+              throw 'Unexpected Alpha identity, publisher, architecture or version'
+            }
+            if ([bool]$package.GetEntry('AppxSignature.p7x') -ne ($env:SIGN_ALPHA -eq 'true')) {
+              throw 'Unexpected signing mode'
+            }
+            if ($package.Entries.FullName -match '(^|/)Snap\.Hutao\.Remastered\.pdb$|\.(pfx|p12)$') {
+              throw 'The package includes private keys or application symbols'
+            }
+            foreach ($file in 'Snap.Hutao.Remastered.exe','resources.pri') {
+              if ($package.GetEntry($file).Length -le 0) { throw "Missing Alpha payload file $file" }
+            }
+          } finally {
+            $package.Dispose()
+          }
+          Write-Output "::notice::Verified Alpha MSIX $env:VERSION signed=$env:SIGN_ALPHA SHA256=$((Get-FileHash $path).Hash)"
+
+      - name: Keep Alpha MSIX in Actions only
+        uses: actions/upload-artifact@v7
+        with:
+          name: Snap.Hutao.Remastered.Alpha-${{ steps.cake.outputs.version }}-${{ inputs.sign && 'signed' || 'unsigned' }}
+          path: src/output/Snap.Hutao.Remastered.Alpha-${{ steps.cake.outputs.version }}.msix
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Native AOT symbols
         uses: actions/upload-artifact@v7
         with:
           name: NativeAOT-MSIX-Symbols-${{ steps.cake.outputs.version }}
-          path: ${{ github.workspace }}/artifacts/nativeaot-symbols/Snap.Hutao.Remastered.pdb
+          path: artifacts/nativeaot-symbols/Snap.Hutao.Remastered.pdb
           if-no-files-found: error
+          retention-days: 7
 
-      - name: Upload Native AOT symbols to Sentry
-        if: ${{ github.repository_owner == 'SnapHutaoRemasteringProject' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request' }}
-        continue-on-error: true
-        shell: pwsh
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_API_TOKEN }}
-        run: |
-          npx.cmd --yes --package=@sentry/cli sentry-cli debug-files upload --org snaphutaoremasteringproject --project snap-hutao-remastered artifacts/nativeaot-symbols/Snap.Hutao.Remastered.pdb
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Upload signed msix
-        if: success() && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Snap.Hutao.Remastered.Alpha-${{ steps.cake.outputs.version }}
-          path: ${{ github.workspace }}/src/output/Snap.Hutao.Remastered.Alpha-${{ steps.cake.outputs.version }}.msix
-
-      - name: Upload Alpha AppPackages for R2 publication
-        if: ${{ success() && github.event_name != 'pull_request' }}
+      - name: Upload signed Alpha AppPackages
+        if: inputs.sign
         uses: actions/upload-artifact@v7
         with:
           name: Alpha-AppPackages
-          path: ${{ github.workspace }}/AppPackages/Alpha
+          path: AppPackages/Alpha
           if-no-files-found: error
+          retention-days: 7
 
-      - name: Export sideload trust certificate
-        if: ${{ success() && github.event_name != 'pull_request' }}
-        shell: pwsh
-        run: ./scripts/Export-PackageCertificate.ps1 -PfxPath 'temp.pfx' -OutputPath 'temp-code-signing.cer'
-        env:
-          PW: ${{ secrets.PW }}
-
-      - name: Upload code-signing certificate
-        if: success() && github.event_name != 'pull_request'
+      - name: Upload the public CI certificate
+        if: inputs.sign
         uses: actions/upload-artifact@v7
         with:
-          name: Snap.Hutao.Remastered.Alpha-SnapHutaoRemasteringProject-${{ steps.cake.outputs.version }}
-          path: ${{ github.workspace }}/temp-code-signing.cer
-
-      - name: Add summary
-        if: success() && github.event_name != 'pull_request'
-        shell: pwsh
-        run: |
-          $summary = "
-          构建模式：Native AOT
-
-          > [!WARNING]
-          > 该版本是由 CI 程序自动打包生成的 Alpha 测试版本，包含已经基本完工的新功能及问题修复
-
-          > [!IMPORTANT]
-          > 直接旁加载 MSIX 时，请将 SnapHutaoRemasteringProject 工件中的证书安装到 **受信任的人员（TrustedPeople）** 存储
-          "
-          echo $summary >> $Env:GITHUB_STEP_SUMMARY
-
-  publish_mirrorchyan:
-    name: Publish Alpha MSIX to MirrorChyan
-    needs: [build, test]
-    if: ${{ github.repository_owner == 'SnapHutaoRemasteringProject' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request' }}
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Download signed Alpha MSIX
-        uses: actions/download-artifact@v8
-        with:
-          name: Snap.Hutao.Remastered.Alpha-${{ needs.build.outputs.version }}
-
-      - name: Upload Alpha MSIX
-        uses: MirrorChyan/uploading-action@v1
-        with:
-          filetype: local
-          filename: Snap.Hutao.Remastered.Alpha-${{ needs.build.outputs.version }}.msix
-          version_name: ${{ needs.build.outputs.version }}
-          mirrorchyan_rid: SnapHutaoRemastered_msix
-          os: win
-          arch: x64
-          channel: alpha
-          upload_token: ${{ secrets.MirrorChyanUploadToken }}
-
-  publish_r2:
-    name: Publish Alpha App Installer
-    needs: [build, test]
-    if: ${{ github.event_name != 'pull_request' }}
-    runs-on: windows-latest
-    permissions:
-      contents: read
-    concurrency:
-      group: r2-alpha
-      cancel-in-progress: false
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Download Alpha AppPackages
-        uses: actions/download-artifact@v8
-        with:
-          name: Alpha-AppPackages
-          path: ${{ github.workspace }}/AppPackages/Alpha
-
-      - name: Install rclone
-        shell: pwsh
-        run: |
-          choco install rclone --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'rclone installation failed.' }
-
-      - name: Replace Alpha App Installer feeds
-        shell: pwsh
-        env:
-          RCLONE_CONFIG_R2_TYPE: s3
-          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
-          RCLONE_CONFIG_R2_REGION: auto
-          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-        run: |
-          ./scripts/Publish-AppPackagesToR2.ps1 -AppPackagesPath 'AppPackages' -Channel Alpha
-          if ($LASTEXITCODE -ne 0) { throw 'Alpha publication failed.' }
+          name: Alpha-CI-certificate-${{ steps.cake.outputs.version }}
+          path: temp-code-signing.cer
+          if-no-files-found: error
+          retention-days: 7
