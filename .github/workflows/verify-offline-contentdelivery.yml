@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered2'
+    if: github.repository_id == '1508607949'
     runs-on: windows-latest
     timeout-minutes: 80
     steps:
@@ -19,8 +19,13 @@ jobs:
       - name: Test existing and offline snapshot behavior
         shell: pwsh
         run: |
-          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test -c Release --logger 'trx;LogFileName=offline.trx' --results-directory "$env:RUNNER_TEMP/results" -- RunConfiguration.TreatNoTestsAsError=true
+          # Match Canary's exclusion of the unreachable upstream download probe.
+          $filter = 'FullyQualifiedName!=Snap.Hutao.Remastered.Test.BaseClassLibrary.HttpClientTest.RedirectionHeaderTest'
+          dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.Test -c Release --filter $filter --logger 'trx;LogFileName=offline.trx' --results-directory "$env:RUNNER_TEMP/results" -- RunConfiguration.TreatNoTestsAsError=true
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $counts = ([xml](Get-Content "$env:RUNNER_TEMP/results/offline.trx" -Raw)).TestRun.ResultSummary.Counters
+          if ([int]$counts.passed -lt 1) { throw 'No passing tests' }
+          Write-Output "::notice::Offline tests passed=$($counts.passed) skipped=$($counts.notExecuted), excluding RedirectionHeaderTest"
       - name: Build and verify Windows x64 source variant (no external payload)
         shell: pwsh
         run: |
@@ -42,10 +47,12 @@ jobs:
         with:
           name: offline-ready-win-x64-NOT-complete-offline
           path: Snap.Hutao.Remastered-2.1.0-offline-ready-win-x64.zip
+          retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: offline-source-test-results
           path: ${{ runner.temp }}/results/*.trx
+          retention-days: 7
           if-no-files-found: warn
