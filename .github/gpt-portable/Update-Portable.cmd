@@ -13,10 +13,11 @@ try {
 } catch {
 }
 
-$RepoOwner = 'QGhappyChenCheng'
+$RepositoryId = '1508607949'
+$RepoOwner = 'QGhappycc'
 $RepoName = 'Snap.Hutao.Remastered-GPTRefrash'
 $RepoFull = "$RepoOwner/$RepoName"
-$ApiLatestUrl = "https://api.github.com/repos/$RepoFull/releases/latest"
+$ApiLatestUrl = "https://api.github.com/repositories/$RepositoryId/releases/latest"
 $WebLatestUrl = "https://github.com/$RepoFull/releases/latest"
 $UserAgent = 'Snap-Hutao-Portable-Updater/1.0'
 
@@ -150,83 +151,90 @@ function Test-RemoteAssetUrl {
     return [pscustomobject]@{ Exists = $false; Size = [long]0 }
 }
 
+function Get-ReleaseTarget {
+    param([Uri]$Uri)
+
+    # Never use a package URL supplied in release text or a redirect to another host.
+    if (!$Uri -or !$Uri.IsAbsoluteUri -or $Uri.Scheme -ne 'https' -or
+        $Uri.Host -ne 'github.com' -or !$Uri.IsDefaultPort -or $Uri.UserInfo -or
+        $Uri.Query -or $Uri.Fragment) {
+        throw '更新地址不是有效的 GitHub HTTPS 地址。'
+    }
+    $path = [regex]::Match($Uri.AbsolutePath, '^/([a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+)/releases/(?:latest|tag/([vV]?([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)))/?$')
+    if (!$path.Success) { throw 'GitHub 未返回有效的发布页或四段版本号。' }
+    $version = $path.Groups[3].Value
+    if ($version) { $null = [Version]$version }
+    return [pscustomobject]@{
+        Repo = $path.Groups[1].Value
+        Tag = $path.Groups[2].Value
+        Version = $version
+    }
+}
+
+function Get-ReleaseLocation {
+    param([Uri]$Uri)
+    $request = [Net.HttpWebRequest]::Create($Uri)
+    $request.Method = 'HEAD'
+    $request.AllowAutoRedirect = $false
+    $request.UserAgent = $UserAgent
+    $request.Timeout = 10000
+    $response = $request.GetResponse()
+    try {
+        $location = $response.Headers['Location']
+        if ([int]$response.StatusCode -notin 301,302,303,307,308 -or [string]::IsNullOrWhiteSpace($location)) {
+            throw 'GitHub Releases 未返回最新版本跳转地址。'
+        }
+        return [Uri]::new($Uri, $location)
+    } finally {
+        $response.Close()
+    }
+}
+
+function Resolve-ReleaseRedirect {
+    # A rename can redirect /releases/latest to another /releases/latest first.
+    $next = [Uri]$WebLatestUrl
+    $visited = @{}
+    for ($hop = 0; $hop -lt 5; $hop++) {
+        $null = Get-ReleaseTarget $next
+        if ($visited.ContainsKey($next.AbsoluteUri)) { throw 'GitHub 发布页循环跳转。' }
+        $visited[$next.AbsoluteUri] = $true
+        $next = Get-ReleaseLocation $next
+        $target = Get-ReleaseTarget $next
+        if ($target.Tag) {
+            # An old account name can be reused. Verify the repository ID from the
+            # GitHub-generated head before trusting a name-based fallback.
+            $page = Invoke-WebRequest -UseBasicParsing -Uri $next -MaximumRedirection 0 -TimeoutSec 15 -Headers @{ 'User-Agent' = $UserAgent }
+            $head = ($page.Content -split '</head>', 2)[0]
+            $id = [regex]::Match($head, '<meta\s+name="octolytics-dimension-repository_id"\s+content="([0-9]+)"')
+            if ($id.Groups[1].Value -cne $RepositoryId) { throw '无法确认 GitHub 仓库编号，已停止更新。' }
+            return $target
+        }
+    }
+    throw 'GitHub 发布页跳转次数过多。'
+}
+
 function Get-LatestReleaseInfo {
-    # Primary: GitHub REST API (returns full asset list and sizes)
+    # The numeric endpoint survives both owner and repository renames.
+    $headers = @{ 'User-Agent' = $UserAgent; 'Accept' = 'application/vnd.github+json' }
+    $rel = $null
     try {
-        $headers = @{
-            'User-Agent' = $UserAgent
-            'Accept'     = 'application/vnd.github+json'
-        }
-        $rel = Invoke-RestMethod -Uri $ApiLatestUrl -Headers $headers -TimeoutSec 20
-        if ($null -ne $rel -and -not [string]::IsNullOrWhiteSpace($rel.tag_name)) {
-            $verStr = Extract-VersionString $rel.tag_name
-            if ($verStr) {
-                $assetMap = @{}
-                if ($null -ne $rel.assets) {
-                    foreach ($a in $rel.assets) {
-                        $assetMap[$a.name] = [pscustomobject]@{
-                            Name = [string]$a.name
-                            Url  = "https://github.com/$RepoFull/releases/download/$($rel.tag_name)/$($a.name)"
-                            Size = [long]$a.size
-                        }
-                    }
-                }
-                return [pscustomobject]@{
-                    Source  = 'api'
-                    Tag     = [string]$rel.tag_name
-                    Version = $verStr
-                    Assets  = $assetMap
-                    HtmlUrl = [string]$rel.html_url
-                }
-            }
-        }
+        $rel = Invoke-RestMethod -Uri $ApiLatestUrl -Headers $headers -TimeoutSec 20 -MaximumRedirection 0
     } catch {
-        Write-Host "[提示] GitHub API 暂不可用（$($_.Exception.Message)），尝试使用 Releases 重定向方式检测..." -ForegroundColor Yellow
+        Write-Host '[提示] GitHub API 暂不可用，尝试从发布页检查更新。' -ForegroundColor Yellow
     }
-
-    # Fallback: HEAD redirect on releases/latest (avoids API rate limits)
-    $location = $null
-    try {
-        $req = [Net.HttpWebRequest]::Create($WebLatestUrl)
-        $req.Method = 'HEAD'
-        $req.AllowAutoRedirect = $false
-        $req.Timeout = 20000
-        $req.UserAgent = $UserAgent
-        $resp = $req.GetResponse()
-        try {
-            $location = $resp.Headers['Location']
-        } finally {
-            $resp.Close()
+    if ($null -ne $rel) {
+        $target = Get-ReleaseTarget $rel.html_url
+        if (!$target.Tag -or $target.Tag -cne $rel.tag_name -or $rel.draft -or $rel.prerelease) {
+            throw 'GitHub 返回的正式版信息不一致。'
         }
-    } catch {
-        $errResp = $_.Exception.Response
-        if ($null -ne $errResp) {
-            try {
-                $location = $errResp.Headers['Location']
-            } finally {
-                try { $errResp.Close() } catch {}
-            }
-        }
-        if (-not $location) {
-            throw "无法连接 GitHub Releases（$($_.Exception.Message)）。"
-        }
+        $source = 'api'
+    } else {
+        $target = Resolve-ReleaseRedirect
+        $source = 'redirect'
     }
 
-    if ([string]::IsNullOrWhiteSpace($location)) {
-        throw 'GitHub Releases 未返回最新版本跳转地址。'
-    }
-
-    $tag = $location.TrimEnd('/')
-    $slash = $tag.LastIndexOf('/')
-    if ($slash -ge 0) {
-        $tag = $tag.Substring($slash + 1)
-    }
-    $verStr = Extract-VersionString $tag
-    if (-not $verStr) {
-        throw "无法从标签名解析版本号：$tag"
-    }
-
-    $baseDl = "https://github.com/$RepoFull/releases/download/$tag"
+    $verStr = $target.Version
+    $baseUrl = "https://github.com/$($target.Repo)/releases"
     $candidates = @(
         "Snap.Hutao.Remastered-$verStr-Portable-Update-win-x64.zip",
         "Snap.Hutao.Remastered-$verStr-Portable-Full-win-x64.zip",
@@ -234,23 +242,24 @@ function Get-LatestReleaseInfo {
     )
     $assetMap = @{}
     foreach ($name in $candidates) {
-        $url = "$baseDl/$name"
-        $probe = Test-RemoteAssetUrl $url
-        if ($probe.Exists) {
-            $assetMap[$name] = [pscustomobject]@{
-                Name = $name
-                Url  = $url
-                Size = $probe.Size
-            }
+        $url = "$baseUrl/download/$($target.Tag)/$name"
+        if ($source -eq 'api') {
+            $asset = @($rel.assets | Where-Object { $_.name -ceq $name -and $_.state -eq 'uploaded' })
+            if ($asset.Count -ne 1) { continue }
+            $size = [long]$asset[0].size
+        } else {
+            $probe = Test-RemoteAssetUrl $url
+            if (!$probe.Exists) { continue }
+            $size = $probe.Size
         }
+        $assetMap[$name] = [pscustomobject]@{ Name = $name; Url = $url; Size = $size }
     }
-
     return [pscustomobject]@{
-        Source  = 'redirect'
-        Tag     = $tag
+        Source  = $source
+        Tag     = $target.Tag
         Version = $verStr
         Assets  = $assetMap
-        HtmlUrl = "https://github.com/$RepoFull/releases/tag/$tag"
+        HtmlUrl = "$baseUrl/tag/$($target.Tag)"
     }
 }
 

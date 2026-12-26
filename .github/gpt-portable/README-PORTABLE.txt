@@ -22,7 +22,7 @@ Use the existing launch or Windows display controls for window mode, resolution,
 
 Updates and local resources
 Run Update-Portable.cmd from the portable folder. Both the script and the launcher use
-https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest
+https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest
 The updater verifies the package's SHA-256 before installation. A missing or mismatched checksum stops the update. The smaller Update package reuses local images and metadata. Use Full for the first installation or to restore missing resources. The included offline snapshot is for 7.3. Sign-in, gameplay and live data require an internet connection.
 The updater preserves valid local components and looks in common Snap Hutao folders for missing files. It verifies copied files and updates the local SHA-256 list. On the first start after using the 0.2.5 updater, the launcher can complete the missing synchronization step. Running the script again also retries this check on the current version.
 -CheckOnly checks the release without changing local files. -SyncLocalOnly retries local recovery offline. Recovery does not start an old application or fetch components from another repository. Only use trusted installations. Without a valid local copy, recovery cannot supply the missing files. A successful checksum does not establish compatibility.
@@ -53,7 +53,7 @@ https://github.com/34736384/genshin-fps-unlock/releases/tag/v3.6.1
 
 更新和本地资源
 在便携版根目录运行 Update-Portable.cmd。启动器和脚本都从以下仓库检查更新。
-https://github.com/QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash/releases/latest
+https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest
 脚本在安装前核对 SHA-256，缺少校验值或不匹配时停止。增量包复用本地图片和元数据。首次安装或缺少资源时请选择完整包。随包附带 7.3 离线快照，登录、游戏和实时数据仍需联网。
 脚本会保留已有的有效组件，从本机常见胡桃目录查找缺失文件，核对复制结果并更新本地 SHA-256 清单。通过 0.2.5 旧脚本升级后，启动器会在首次运行时补做同步。已经是最新版时也可以重新运行脚本重试。
 -CheckOnly 仅检查版本，不改动本地文件。-SyncLocalOnly 可离线重试同步。同步不会启动旧程序，也不会从其他仓库获取旧组件。请仅使用可信的旧安装。本机缺少有效副本时无法补齐文件，校验成功也不代表组件与游戏版本兼容。

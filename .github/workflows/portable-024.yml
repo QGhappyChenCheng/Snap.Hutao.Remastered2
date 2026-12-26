@@ -1,36 +1,59 @@
-name: Validate GPTRefrash 0.2.8.261226 public Windows installs
+name: Verify portable updater repairs on Windows
 on:
   push:
     branches: [release/0.2.8.261226]
 permissions:
   contents: read
 jobs:
-  check:
+  candidate:
+    if: github.repository_id == '1508607949' && github.ref == 'refs/heads/release/0.2.8.261226'
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        version: ['0.2.8.261226', '0.2.7.261226', '0.1.3.261225', '0.2.6.261226', '0.2.5.261226', '0.2.4.261226']
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: .github/gpt-portable
+    env:
+      VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: .github/gpt-portable
-      - name: Install full package from the public release with the new updater
+          sparse-checkout: |
+            .github/gpt-portable
+            src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Assets
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11'
+      - name: Verify launcher release discovery and redirect handling
+        if: matrix.version == '0.2.8.261226'
+        run: |
+          Copy-Item repair/feed-test "$env:RUNNER_TEMP/feed-test" -Recurse
+          Copy-Item launcher/ReleaseFeed.cs "$env:RUNNER_TEMP/feed-test"
+          Set-Location "$env:RUNNER_TEMP/feed-test"
+          dotnet run --project FeedTest.csproj -- --live
+      - name: Verify offline checksum failure handling and profile retention
+        if: matrix.version == '0.2.8.261226'
+        run: ./Test-PortableUpdate.ps1
+      - name: Patch the verified original updater and build this version of the launcher
+        run: python repair/prepare.py $env:VERSION "$env:RUNNER_TEMP/repair"
+      - name: Verify repository identity, redirects and package names on Windows PowerShell 5.1
         shell: powershell
-        run: ./.github/gpt-portable/Test-Live.ps1 -Mode Full
-      - name: Confirm first-launch game selection and saved startup options on a clean machine
+        run: |
+          trap { Write-Output "::error::$($_.Exception.Message -replace '[\r\n]+',' ')"; exit 1 }
+          ./repair/Test-Repository.ps1 -Path "$env:RUNNER_TEMP/repair/patched/Update-Portable.cmd" -Live
+      - name: Check the real executable, script pin, profile and live prompt with a dummy child
         shell: powershell
-        run: ./.github/gpt-portable/Test-AdministratorUI.ps1 -Mode Full
-      - name: Exercise standalone FPS and the separate master switch on a clean machine
-        shell: powershell
-        run: ./.github/gpt-portable/Test-FrameRateUI.ps1 -Mode Full
-      - name: Use the 0.2.7 updater to upgrade the previous portable installation
-        shell: powershell
-        run: ./.github/gpt-portable/Test-Live.ps1 -Mode Update
-      - name: Check both installed frame rate inputs and overlay sliders
-        shell: pwsh
-        run: python ./.github/gpt-portable/Check-PackagedUI.py "$env:RUNNER_TEMP/Hutao Update/App/resources.pri"
-      - name: Confirm a 0.2.7 opt-out remains off after the update
-        shell: powershell
-        run: ./.github/gpt-portable/Test-AdministratorUI.ps1 -Mode Update
-      - name: Check the updated application and frame rate controls
-        shell: powershell
-        run: ./.github/gpt-portable/Test-FrameRateUI.ps1 -Mode Update
+        run: ./repair/Test-Launcher.ps1 -Version $env:VERSION -Path "$env:RUNNER_TEMP/repair/patched"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/repair/patched
+          name: bootstrap-${{ matrix.version }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1

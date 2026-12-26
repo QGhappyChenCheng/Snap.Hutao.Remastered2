@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/LocalSyncFixture.ps1"
 trap { Write-Output "::error::$($_.Exception.Message -replace '[\r\n]+', ' ')"; exit 1 }
-$repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+$repo = 'QGhappycc/Snap.Hutao.Remastered-GPTRefrash'
 $tag = 'v0.2.8.261226'
 $previous = '0.2.7.261226'
 $prefix = "https://github.com/$repo/releases/download/$tag"

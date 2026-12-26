@@ -1,10 +1,9 @@
 import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
-repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+from portable_tools import current_script, prepare_launcher
+repo = 'QGhappycc/Snap.Hutao.Remastered-GPTRefrash'
 tag = 'v0.2.8.261226'
 api = 'repos/' + repo + '/releases/498252442'
-old = b'Snap.Hutao.Remastered-Archive'
-new = b'Snap.Hutao.Remastered-GPTRefrash'
 cmd = 'Update-Portable.cmd'
 exe = 'Snap.Hutao.Portable.exe'
 def sha(p):
@@ -100,27 +99,15 @@ def prepare():
     app = source / 'src/Snap.Hutao.Remastered/Snap.Hutao.Remastered'
     launcher = source / '.github/portable'
     numeric = lambda v: ', '.join(v.split('.')).encode()
-    for path in [app/'Core/HutaoRuntime.cs',launcher/'Program.cs']:
-        replace(path, numeric(prev), numeric(version))
-    replace(launcher/'Program.cs', prev.encode(), version.encode())
-    replace(launcher/'Program.cs', old, new)
+    replace(app/'Core/HutaoRuntime.cs', numeric(prev), numeric(version))
     # Use the same updater inside the two ZIPs and as a standalone download.
-    updater = Path(__file__).with_name(cmd).read_text(encoding='utf-8')
-    owner, name = repo.split('/')
-    assert f"$RepoOwner = '{owner}'" in updater and f"$RepoName = '{name}'" in updater
-    assert 'Merge-LocalContentDelivery' in updater and 'Get-PortableSha256' in updater
-    assert 'https://api.github.com/repos/$RepoFull/releases/latest' in updater
-    assert 'https://github.com/$RepoFull/releases/download/' in updater
-    assert f'https://github.com/{repo}/releases/latest' in (launcher/'Program.cs').read_text(encoding='utf8')
-    (source/'scripts'/cmd).write_bytes(updater.replace('\n', '\r\n').encode('utf-8'))
-    sync = launcher/'PortableLocalSync.cs'
-    shutil.copyfile(Path(__file__).with_name(sync.name), sync)
-    replace(sync, b'BUNDLED_SCRIPT_SHA256', sha(source/'scripts'/cmd).encode())
-    replace(launcher/'Program.cs', b'Directory.CreateDirectory(profile);',
-            b'PortableLocalSync.RunOnce(folder, app);\r\n            Directory.CreateDirectory(profile);')
-    proj = launcher / 'Portable.csproj'
+    updater = current_script()
+    assert b'https://api.github.com/repositories/$RepositoryId/releases/latest' in updater
+    assert b"$RepositoryId = '1508607949'" in updater
+    assert b'Merge-LocalContentDelivery' in updater and b'Get-PortableSha256' in updater
+    (source/'scripts'/cmd).write_bytes(updater)
+    prepare_launcher(launcher, version, updater)
     short = version.rsplit('.',1)[0]
-    proj.write_bytes(proj.read_bytes().replace(prev.encode(),version.encode()).replace(b'0.1.3',short.encode()))
     attrs = (f'<Version>{short}</Version><FileVersion>{short}.0</FileVersion>'
              f'<InformationalVersion>{version}</InformationalVersion>'
              '<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>')

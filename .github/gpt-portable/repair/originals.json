@@ -1,0 +1,158 @@
+{
+  "0.1.3.261225": {
+    "assets": {
+      "SHA256SUMS.txt": {
+        "id": 944291678,
+        "sha256": "9332ea107eb594501f5de7621f30192bba9b41b910f509ba7ffaf8c02f58be0b",
+        "size": 345
+      },
+      "Snap.Hutao.Remastered-0.1.3.261225-Portable-Full-win-x64.zip": {
+        "id": 944291675,
+        "sha256": "c78848e1d31ae852d55c5e73705f64b4960386b487bd247f2c9d6ac8cc3cde23",
+        "size": 1472775243
+      },
+      "Snap.Hutao.Remastered-0.1.3.261225-Portable-Update-win-x64.zip": {
+        "id": 944291680,
+        "sha256": "d6a00d0fd6af989da078df28ca313a5a30b05025fdc74f3e7c45e59b7f326a42",
+        "size": 159263791
+      },
+      "Update-Portable.cmd": {
+        "id": 944291674,
+        "sha256": "14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c",
+        "size": 36319
+      }
+    },
+    "launcher": "1be29966ca0036a54e963eb7baa5ce3cd0720c6320dc214244547f0b641962cb",
+    "release": 498007892
+  },
+  "0.2.4.261226": {
+    "assets": {
+      "SHA256SUMS.txt": {
+        "id": 944527707,
+        "sha256": "af778e2a57f04698d9c690565da68dff09422b12dea9846c132ebef2741abdea",
+        "size": 345
+      },
+      "Snap.Hutao.Remastered-0.2.4.261226-Portable-Full-win-x64.zip": {
+        "id": 944527704,
+        "sha256": "0afd41e3e80b4dd1237ac4f4ac704995cc954d339440ed78a024bc5d40d2be59",
+        "size": 1468575098
+      },
+      "Snap.Hutao.Remastered-0.2.4.261226-Portable-Update-win-x64.zip": {
+        "id": 944527701,
+        "sha256": "6d8d99d17293446efec3029c18c90b84e7152656d29b82f0c85081c103a78a6c",
+        "size": 155273316
+      },
+      "Update-Portable.cmd": {
+        "id": 944527698,
+        "sha256": "14e9ae36bd5c6b2071b6f0ed90e19d452451fbddf6971f5e438b9e4d6936180c",
+        "size": 36319
+      }
+    },
+    "launcher": "0fd166a2cd95bf269520894c8475e16452c82477c1e95878032b5427d961ec8f",
+    "release": 498018340
+  },
+  "0.2.5.261226": {
+    "assets": {
+      "SHA256SUMS.txt": {
+        "id": 944740656,
+        "sha256": "17a59e50186a4e2055baed44589886daab7d34503cd38ae508776b176e7459e2",
+        "size": 345
+      },
+      "Snap.Hutao.Remastered-0.2.5.261226-Portable-Full-win-x64.zip": {
+        "id": 944740655,
+        "sha256": "4cc509a3415888a5fa532e8920045021824fea4b8b9c0e71fe4e8adf009214a8",
+        "size": 1468570957
+      },
+      "Snap.Hutao.Remastered-0.2.5.261226-Portable-Update-win-x64.zip": {
+        "id": 944740654,
+        "sha256": "27cc5fb04b0b30c597b74236c8182f513aa20aac8d8557d08b0f7475f264f0a1",
+        "size": 155269175
+      },
+      "Update-Portable.cmd": {
+        "id": 944740649,
+        "sha256": "30ca0dbf6ecbdf24aa2d7b247a1a47ebe4484b2ccbb5c97cbb7a50f847abe619",
+        "size": 26997
+      }
+    },
+    "launcher": "1769ad83ad6503e2ed01f28406b6aff630e147e9b6c574c65277d006d632bc0b",
+    "release": 498065024
+  },
+  "0.2.6.261226": {
+    "assets": {
+      "SHA256SUMS.txt": {
+        "id": 944938236,
+        "sha256": "bc8d61c4fd845af63f66f98e81dc4645b6f89216bb6edb486d801e44ee3092d5",
+        "size": 345
+      },
+      "Snap.Hutao.Remastered-0.2.6.261226-Portable-Full-win-x64.zip": {
+        "id": 944938235,
+        "sha256": "12a5d6c0429f43feecdf6d0851be0381d50c3893bb7c279a0bb4df7821b5d4cf",
+        "size": 1468575439
+      },
+      "Snap.Hutao.Remastered-0.2.6.261226-Portable-Update-win-x64.zip": {
+        "id": 944938237,
+        "sha256": "262b0309261fa437c12f10c1b0db925d9c606bf94456fc71d1f8bdeeea732566",
+        "size": 155273657
+      },
+      "Update-Portable.cmd": {
+        "id": 944938239,
+        "sha256": "28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f",
+        "size": 39349
+      }
+    },
+    "launcher": "1e9ad52cc7d0f613f2bab96b811a8fce822a952770925904c836e3f360509784",
+    "release": 498107605
+  },
+  "0.2.7.261226": {
+    "assets": {
+      "SHA256SUMS.txt": {
+        "id": 945318288,
+        "sha256": "034a4e00105738d9a72ab873dc5f566731bae42b9268ba9b136923a8e2eac31f",
+        "size": 345
+      },
+      "Snap.Hutao.Remastered-0.2.7.261226-Portable-Full-win-x64.zip": {
+        "id": 945318286,
+        "sha256": "9d6f9dc8ba97593c1bcb58acabb411ca6b0554c5d05d3cb901fd78404bdde98c",
+        "size": 1468588126
+      },
+      "Snap.Hutao.Remastered-0.2.7.261226-Portable-Update-win-x64.zip": {
+        "id": 945318283,
+        "sha256": "2d9559b998c1febae97d7a3f236bac9257071c1ffdb4a3d50240df950b2a6fb9",
+        "size": 155286344
+      },
+      "Update-Portable.cmd": {
+        "id": 945318287,
+        "sha256": "28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f",
+        "size": 39349
+      }
+    },
+    "launcher": "6634daa776aad6e0ff3c6d853bcd4bab2cd70e3e6746fdbaec4f8eb72dee7fcd",
+    "release": 498164452
+  },
+  "0.2.8.261226": {
+    "assets": {
+      "SHA256SUMS.txt": {
+        "id": 945762993,
+        "sha256": "718c197a7dc2b779af29d7afa740e4a58b5f45e125fd8252c9f603611f8a24a8",
+        "size": 345
+      },
+      "Snap.Hutao.Remastered-0.2.8.261226-Portable-Full-win-x64.zip": {
+        "id": 945762988,
+        "sha256": "f4c9229aa180e37e2f1b3b0d7d74f89cbeb64dc58a8db9b940f26de399891cdd",
+        "size": 1468588241
+      },
+      "Snap.Hutao.Remastered-0.2.8.261226-Portable-Update-win-x64.zip": {
+        "id": 945762992,
+        "sha256": "2bb6270c68c42c3e7a778b294ab25e0e0486d321e9efe8a46312675f6d8fb689",
+        "size": 155286459
+      },
+      "Update-Portable.cmd": {
+        "id": 945734801,
+        "sha256": "28525eecc08f4f84353daaaf470323fc23a811b88685ff1550c91177a2b51c0f",
+        "size": 39349
+      }
+    },
+    "launcher": "afd34994ed126b3f8f9eafee21b266c0a51be6a1811c54b11ab1bcbfe60bc125",
+    "release": 498252442
+  }
+}
