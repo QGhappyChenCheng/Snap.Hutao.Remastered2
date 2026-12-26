@@ -1,8 +1,8 @@
 import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 repo = 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
-tag = 'v0.2.6.261226'
-api = 'repos/' + repo + '/releases/498107605'
+tag = 'v0.2.7.261226'
+api = 'repos/' + repo + '/releases/498164452'
 old = b'Snap.Hutao.Remastered-Archive'
 new = b'Snap.Hutao.Remastered-GPTRefrash'
 cmd = 'Update-Portable.cmd'
@@ -13,7 +13,7 @@ def sha(p):
 
 def draft():
     obj=json.loads(subprocess.check_output(['gh','api',api]))
-    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='cf780b78700b28f20c54eb1de11e277fa3aaac0a'
+    assert obj['draft'] and obj['tag_name']==tag and obj['target_commitish']=='002127f4a1524394ca1489b91e873533752dba81'
     return obj
 
 def announce(body):
@@ -34,7 +34,7 @@ def receive():
             return
     raise TimeoutError('Waiting for release files')
 
-version = '0.2.6.261226'
+version = '0.2.7.261226'
 prev = '0.1.3.261225'
 base = 'Snap.Hutao.Remastered-{}-Portable-{}-win-x64.zip'
 source = Path(os.environ.get('RUNNER_TEMP', '.')) / 'gpt-src'
@@ -93,6 +93,8 @@ def prepare():
     replace(app/'Package.appxmanifest', b'Version="2.1.0.0"', f'Version="{short}.0"'.encode())
     import fps_settings
     fps_settings.apply(app)
+    import independent_fps
+    independent_fps.apply(app)
 
 def run(*args, log='build.log'):
     # Keep private compiler diagnostics off public workflow logs.
@@ -119,8 +121,9 @@ def tests():
     fps_cases = [t for t in tests if any(key in t.get('testName', '') for key in
         ('MissingPresetMembersMatchFreshProfile', 'ExistingPresetKeepsValidChoices',
          'LegacyPresetIsBoundedBeforeApplicationAndResave', 'FpsOnlyConfigurationDoesNotRequireLegacyIslandInjection',
-         'FinalStateAlsoBoundsBothTargets', 'InvalidSettingsUseTheirOwnDefault'))]
-    assert len(fps_cases) >= 6 and all(t.get('outcome')=='Passed' for t in fps_cases)
+         'FinalStateAlsoBoundsBothTargets', 'InvalidSettingsUseTheirOwnDefault',
+         'IndependentSwitchesRoundTrip', 'PreviousSettingsPreserveEffectiveState', 'PreviousPresetWithOmittedChildDefaultsToOldMaster'))]
+    assert len(fps_cases) >= 15 and all(t.get('outcome')=='Passed' for t in fps_cases)
     print(f'::notice::Release tests: total {len(tests)}, passed {passed}, not executed {skipped}')
     run('pwsh','-NoProfile','-File','scripts/Test-ViewModelBindingDeclarations.ps1')
 
@@ -151,10 +154,10 @@ def pack():
     output.mkdir()
     # Copy only the unchanged offline data and MIT component from the public
     # GPTRefrash predecessor, never the updater or a legacy local component.
-    seed_version = '0.2.5.261226'
+    seed_version = '0.2.6.261226'
     name = base.format(seed_version,'Full')
     subprocess.run(['gh','release','download','v'+seed_version,'-R',repo,'-p',name],check=True)
-    assert sha(name) == '4cc509a3415888a5fa532e8920045021824fea4b8b9c0e71fe4e8adf009214a8'
+    assert sha(name) == '12a5d6c0429f43feecdf6d0851be0381d50c3893bb7c279a0bb4df7821b5d4cf'
     with zipfile.ZipFile(name) as seed:
         note = Path('README-PORTABLE.txt').read_text(encoding='utf-8')
         assert version in note and '120 FPS' in note and '10–240 FPS' in note

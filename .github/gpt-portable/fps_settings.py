@@ -97,7 +97,7 @@ def apply(app):
     # Link the production preset fields into the portable test project so JSON
     # deserialization (including missing fields) is exercised without WinUI.
     preset = game / "Preset/LaunchGamePresetSettings.cs"
-    members = ["IsSetFieldOfViewEnabled", "DisablePlayerPerspective",
+    members = ["IsIslandEnabled", "IsSetFieldOfViewEnabled", "DisablePlayerPerspective",
                "IsSetTargetFrameRateEnabled", "IsBackgroundFrameRateEnabled",
                "TargetFps", "BackgroundTargetFps"]
     edit(preset, [
@@ -107,6 +107,7 @@ def apply(app):
     shutil.copyfile(HERE / PRESET_PART, preset.parent / PRESET_PART)
     edit(tests / (tests.name + ".csproj"), [
         ("</Project>", f"""  <ItemGroup>
+    <Compile Include="../{app.name}/Service/Game/Launching/Handler/FrameRatePreference.cs" Link="Production/Game/FrameRatePreference.cs" />
     <Compile Include="../{app.name}/Service/Game/Preset/{PRESET_PART}" Link="Production/Game/{PRESET_PART}" />
   </ItemGroup>
 </Project>"""),
@@ -119,10 +120,6 @@ def apply(app):
 
     views = app / "UI/Xaml/View"
     page = views / "Page/LaunchGamePage.xaml"
-    edit(page, [
-        (re.compile(r'(?<=Subtitle=")帧率解锁已独立替换为[^"]+'),
-         "使用开源 34736384/genshin-fps-unlock（MIT）。前台默认 120 FPS，前后台均可设置 10–240 FPS。仅开启帧率功能时不加载 FullTrust.exe、Snap.ContentDelivery 或 UnlockerIsland_*.dll。使用第三方工具仍有风险。"),
-    ])
     set_limits(page, [("NumberBox", False), ("NumberBox", True)])
     set_limits(views / "OverlayView.xaml", [("Slider", False), ("LiquidGlassSlider", False)])
     print("::notice::Verified 120 FPS default, 10-240 bounds on both NumberBoxes and overlay sliders, and default-off legacy options")

@@ -15,7 +15,9 @@ public sealed class FrameRateSettingsTest
         LaunchGamePresetSettings preset = JsonSerializer.Deserialize<LaunchGamePresetSettings>("{}")!;
         Assert.AreEqual(120, FpsUnlockerStateFormatter.ReadFps(null, FpsUnlockerStateFormatter.DefaultFps));
         Assert.AreEqual(120, preset.TargetFps);
-        Assert.IsTrue(preset.IsSetTargetFrameRateEnabled);
+        Assert.IsFalse(preset.IsSetTargetFrameRateEnabled);
+        Assert.IsFalse(preset.IsIslandEnabled);
+        Assert.IsTrue(preset.HasIndependentFrameRateSwitch);
         Assert.AreEqual(10, preset.BackgroundTargetFps);
         Assert.IsFalse(preset.IsBackgroundFrameRateEnabled);
         Assert.IsFalse(preset.IsSetFieldOfViewEnabled);
@@ -83,5 +85,57 @@ public sealed class FrameRateSettingsTest
             FpsUnlockerStateFormatter.FormatState(true, 241, true, 2000));
         Assert.AreEqual("enabled=0\ntargetFps=10\nbgEnabled=0\nbgFps=10\nstop=1\n",
             FpsUnlockerStateFormatter.FormatState(false, -1, false, 3, true));
+    }
+
+    [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(false, true, false)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    public void PreviousSettingsPreserveEffectiveState(bool master, bool fps, bool expected)
+    {
+        Assert.AreEqual(expected, FrameRatePreference.FromPrevious(master, fps));
+        string json = JsonSerializer.Serialize(new { IsSetTargetFrameRateEnabled = fps, IsIslandEnabled = master });
+        LaunchGamePresetSettings migrated = JsonSerializer.Deserialize<LaunchGamePresetSettings>(json)!;
+        Assert.AreEqual(master, migrated.IsIslandEnabled);
+        Assert.AreEqual(expected, migrated.IsSetTargetFrameRateEnabled);
+        Assert.IsTrue(migrated.HasIndependentFrameRateSwitch);
+        migrated.IsIslandEnabled = !master;
+        LaunchGamePresetSettings reloaded = JsonSerializer.Deserialize<LaunchGamePresetSettings>(JsonSerializer.Serialize(migrated))!;
+        Assert.AreEqual(expected, reloaded.IsSetTargetFrameRateEnabled);
+        Assert.AreEqual(!master, reloaded.IsIslandEnabled);
+    }
+
+    [TestMethod]
+    public void PreviousPresetWithOmittedChildDefaultsToOldMaster()
+    {
+        LaunchGamePresetSettings preset = JsonSerializer.Deserialize<LaunchGamePresetSettings>("""{"IsIslandEnabled":true}""")!;
+        Assert.IsTrue(preset.IsSetTargetFrameRateEnabled);
+        Assert.IsTrue(preset.HasIndependentFrameRateSwitch);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void IndependentSwitchesRoundTrip(bool master, bool fps)
+    {
+        LaunchGamePresetSettings original = new()
+        {
+            IsIslandEnabled = master,
+            IsSetTargetFrameRateEnabled = fps,
+            TargetFps = 165,
+            IsBackgroundFrameRateEnabled = true,
+            BackgroundTargetFps = 42,
+        };
+        string json = JsonSerializer.Serialize(original);
+        LaunchGamePresetSettings copy = JsonSerializer.Deserialize<LaunchGamePresetSettings>(json)!;
+        Assert.AreEqual(master, copy.IsIslandEnabled);
+        Assert.AreEqual(fps, copy.IsSetTargetFrameRateEnabled);
+        Assert.AreEqual(165, copy.TargetFps);
+        Assert.AreEqual(42, copy.BackgroundTargetFps);
+        Assert.IsTrue(copy.IsBackgroundFrameRateEnabled);
+        Assert.IsTrue(copy.HasIndependentFrameRateSwitch);
     }
 }

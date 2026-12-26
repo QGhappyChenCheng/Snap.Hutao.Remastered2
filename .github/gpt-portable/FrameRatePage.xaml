@@ -1,0 +1,129 @@
+            <PivotItem
+                AutomationProperties.AutomationId="FrameRateTab"
+                Header="{shuxm:ResourceString Name=ViewPageLaunchGameFpsOptionsHeader}">
+                <ScrollViewer>
+                    <StackPanel Margin="16" Spacing="16">
+                        <Border cw:Effects.Shadow="{ThemeResource CompatCardShadow}">
+                            <Grid Style="{ThemeResource AcrylicGridCardStyle}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="auto"/>
+                                    <RowDefinition Height="auto"/>
+                                    <RowDefinition Height="auto"/>
+                                    <RowDefinition Height="auto"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel
+                                    Grid.Row="0"
+                                    Padding="16,12"
+                                    Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}"
+                                    Spacing="6">
+                                    <TextBlock
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="genshin-fps-unlock v3.6.1 · MIT"/>
+                                    <TextBlock
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{shuxm:ResourceString Name=ViewPageLaunchGameIndependentFpsDescription}"
+                                        TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Border
+                                    Grid.Row="1"
+                                    Padding="16,8"
+                                    Background="{ThemeResource InfoBarSuccessSeverityBackgroundBrush}"
+                                    Visibility="{x:Bind DataContext.IsFrameRateConnected.Value, Mode=OneWay}">
+                                    <TextBlock
+                                        Style="{ThemeResource CaptionTextBlockStyle}"
+                                        Text="{shuxm:ResourceString Name=ViewPageLaunchGameIslandConnected}"
+                                        TextWrapping="Wrap"/>
+                                </Border>
+                                <Grid Grid.Row="2" Margin="16,12" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="200"/>
+                                    </Grid.ColumnDefinitions>
+                                    <wl:LiquidGlassToggleSwitch
+                                        x:Name="TargetFpsToggleSwitch"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.AutomationId="IndependentFpsSwitch"
+                                        AutomationProperties.Name="{shuxm:ResourceString Name=ViewPageLaunchGameTargetFpsHotSwitchHeader}"
+                                        shuxcth:ControlMaterialState.IsManaged="True"
+                                        IsOn="{x:Bind DataContext.LaunchOptions.IsSetTargetFrameRateEnabled.Value, Mode=TwoWay}">
+                                        <wl:LiquidGlassToggleSwitch.Header>
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="{shuxm:ResourceString Name=ViewPageLaunchGameTargetFpsHotSwitchHeader}"/>
+                                                <wl:LiquidGlassButton
+                                                    Padding="1,1,0.5,0.5"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="{shuxm:ResourceString Name=ViewPageLaunchGameTargetFpsHeader}"
+                                                    shuxcth:ControlMaterialState.IsManaged="True">
+                                                    <mxi:Interaction.Behaviors>
+                                                        <shuxb:StaticEventTriggerBehavior EventName="Click">
+                                                            <shuxba:ShowTeachingTipAction TeachingTip="{x:Bind TargetFpsTeachingTip}"/>
+                                                        </shuxb:StaticEventTriggerBehavior>
+                                                    </mxi:Interaction.Behaviors>
+                                                    <FontIcon FontSize="12" Glyph="&#xE946;"/>
+                                                </wl:LiquidGlassButton>
+                                            </StackPanel>
+                                        </wl:LiquidGlassToggleSwitch.Header>
+                                    </wl:LiquidGlassToggleSwitch>
+                                    <TeachingTip
+                                        x:Name="TargetFpsTeachingTip"
+                                        Title="genshin-fps-unlock v3.6.1"
+                                        IsLightDismissEnabled="True"
+                                        Subtitle="{shuxm:ResourceString Name=ViewPageLaunchGameUnlockFpsDescription}"
+                                        Target="{x:Bind TargetFpsToggleSwitch}"/>
+                                    <NumberBox
+                                        Grid.Column="1"
+                                        Padding="10,8,6,6"
+                                        AutomationProperties.AutomationId="ForegroundFpsTarget"
+                                        essential:NumberBoxHelper.AcrylicWorkaround="True"
+                                        Header="{shuxm:ResourceString Name=ViewPageLaunchGameTargetFpsHeader}"
+                                        IsEnabled="{x:Bind DataContext.LaunchOptions.IsSetTargetFrameRateEnabled.Value, Mode=OneWay}"
+                                        Maximum="240"
+                                        Minimum="10"
+                                        ValidationMode="InvalidInputOverwritten"
+                                        SpinButtonPlacementMode="Inline"
+                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameUnlockFpsDescription}"
+                                        Value="{x:Bind DataContext.LaunchOptions.TargetFps.Value, Mode=TwoWay}"/>
+                                </Grid>
+                                <Grid
+                                    Grid.Row="3"
+                                    Margin="16,0,16,16"
+                                    ColumnSpacing="16"
+                                    IsEnabled="{x:Bind DataContext.LaunchOptions.IsSetTargetFrameRateEnabled.Value, Mode=OneWay}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="200"/>
+                                    </Grid.ColumnDefinitions>
+                                    <wl:LiquidGlassToggleSwitch
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.AutomationId="BackgroundFpsSwitch"
+                                        shuxcth:ControlMaterialState.IsManaged="True"
+                                        Header="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsToggleHeader}"
+                                        IsOn="{x:Bind DataContext.LaunchOptions.IsBackgroundFrameRateEnabled.Value, Mode=TwoWay}"
+                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsDescription}"/>
+                                    <NumberBox
+                                        Grid.Column="1"
+                                        Padding="10,8,6,6"
+                                        AutomationProperties.AutomationId="BackgroundFpsTarget"
+                                        essential:NumberBoxHelper.AcrylicWorkaround="True"
+                                        Header="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsHeader}"
+                                        IsEnabled="{x:Bind DataContext.LaunchOptions.IsBackgroundFrameRateEnabled.Value, Mode=OneWay}"
+                                        Maximum="240"
+                                        Minimum="10"
+                                        ValidationMode="InvalidInputOverwritten"
+                                        SpinButtonPlacementMode="Inline"
+                                        ToolTipService.ToolTip="{shuxm:ResourceString Name=ViewPageLaunchGameBackgroundFpsDescription}"
+                                        Value="{x:Bind DataContext.LaunchOptions.BackgroundTargetFps.Value, Mode=TwoWay}"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <TextBlock
+                            Margin="4,0"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{shuxm:ResourceString Name=ViewPageLaunchGameUnlockFpsDescription}"
+                            TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>

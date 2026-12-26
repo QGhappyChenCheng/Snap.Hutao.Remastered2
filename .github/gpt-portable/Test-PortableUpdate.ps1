@@ -6,15 +6,15 @@ $PSNativeCommandUseErrorActionPreference = $false
 $testRoot = Join-Path $env:RUNNER_TEMP 'Portable Update Test'
 $env:TEST_FEED = Join-Path $testRoot 'feed'
 $work = Join-Path $testRoot 'installation'
-$tag = '0.2.6.261226'
-$old = '0.2.5.261226'
+$tag = '0.2.7.261226'
+$old = '0.2.6.261226'
 $asset = "Snap.Hutao.Remastered-$tag-Portable-Update-win-x64.zip"
 $zip = Join-Path $env:TEST_FEED $asset
 $sums = Join-Path $env:TEST_FEED 'SHA256SUMS.txt'
 $source = [IO.File]::ReadAllText((Resolve-Path 'Update-Portable.cmd').Path)
 $fixture = @'
 function Get-LatestReleaseInfo {
-    $version = '0.2.6.261226'
+    $version = '0.2.7.261226'
     $assets = @{}
     foreach ($item in [IO.Directory]::GetFiles($env:TEST_FEED)) {
         $name = [IO.Path]::GetFileName($item)

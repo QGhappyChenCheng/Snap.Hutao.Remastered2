@@ -1,0 +1,17 @@
+{
+  "SH.resx": ["帧率解锁", "独立帧率解锁", "在启动游戏前开启，无需打开「注入」总开关。使用第三方工具可能影响游戏兼容性和账号安全。"],
+  "SH.zh-Hant.resx": ["幀率解鎖", "獨立幀率解鎖", "請在啟動遊戲前開啟，無需開啟「注入」總開關。使用第三方工具可能影響遊戲相容性和帳號安全。"],
+  "SH.en.resx": ["Frame rate", "Unlock frame rate", "Enable before starting the game. The injection switch can stay off. Third-party tools may affect game compatibility and account safety."],
+  "SH.de.resx": ["Bildrate", "Bildrate freigeben", "Vor dem Spielstart aktivieren. Die Injektion kann ausgeschaltet bleiben. Drittanbietertools können die Kompatibilität und die Kontosicherheit beeinträchtigen."],
+  "SH.es.resx": ["FPS", "Desbloquear FPS", "Actívalo antes de iniciar el juego. La inyección puede permanecer desactivada. Las herramientas de terceros pueden afectar a la compatibilidad y la seguridad de tu cuenta."],
+  "SH.fr.resx": ["FPS", "Débloquer les FPS", "À activer avant de lancer le jeu. L’injection peut rester désactivée. Les outils tiers peuvent affecter la compatibilité et la sécurité du compte."],
+  "SH.id.resx": ["FPS", "Buka batas FPS", "Aktifkan sebelum memulai gim. Injeksi dapat tetap nonaktif. Alat pihak ketiga dapat memengaruhi kompatibilitas gim dan keamanan akun."],
+  "SH.it.resx": ["FPS", "Sblocca FPS", "Attiva prima di avviare il gioco. L’iniezione può rimanere disattivata. Gli strumenti di terze parti possono influire sulla compatibilità e sulla sicurezza dell’account."],
+  "SH.ja.resx": ["フレームレート", "フレームレート制限を解除", "ゲーム起動前に有効にしてください。インジェクションはオフのままで使用できます。外部ツールはゲームの互換性やアカウントの安全性に影響する可能性があります。"],
+  "SH.ko.resx": ["프레임 속도", "프레임 제한 해제", "게임을 시작하기 전에 켜세요. 주입 기능은 꺼 두어도 됩니다. 타사 도구는 게임 호환성과 계정 안전에 영향을 줄 수 있습니다."],
+  "SH.pt.resx": ["FPS", "Desbloquear FPS", "Ative antes de iniciar o jogo. A injeção pode ficar desativada. Ferramentas de terceiros podem afetar a compatibilidade e a segurança da conta."],
+  "SH.ru.resx": ["Частота кадров", "Снять ограничение FPS", "Включите до запуска игры. Инъекцию можно оставить выключенной. Сторонние инструменты могут повлиять на совместимость с игрой и безопасность аккаунта."],
+  "SH.th.resx": ["อัตราเฟรม", "ปลดล็อกอัตราเฟรม", "เปิดก่อนเริ่มเกม โดยปิดสวิตช์การฉีดไว้ได้ เครื่องมือของบุคคลที่สามอาจกระทบต่อความเข้ากันได้ของเกมและความปลอดภัยของบัญชี"],
+  "SH.tr.resx": ["FPS", "FPS sınırını kaldır", "Oyunu başlatmadan önce etkinleştirin. Enjeksiyon kapalı kalabilir. Üçüncü taraf araçlar oyun uyumluluğunu ve hesap güvenliğini etkileyebilir."],
+  "SH.vi.resx": ["FPS", "Mở khóa FPS", "Bật trước khi khởi động trò chơi. Có thể giữ công tắc tiêm mã ở trạng thái tắt. Công cụ bên thứ ba có thể ảnh hưởng đến khả năng tương thích và an toàn tài khoản."]
+}
