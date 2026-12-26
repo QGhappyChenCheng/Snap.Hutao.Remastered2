@@ -1,41 +1,37 @@
-name: Validate GPTRefrash 0.2.8.261226 public Windows installs
+name: Validate GPTRefrash 0.2.8.261226 archive and live upgrade
 on:
   push:
     branches: [release/0.2.8.261226]
 permissions:
   contents: read
-  actions: read
 jobs:
   check:
+    if: github.repository_id == '1508607949'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: .github/gpt-portable
-      - name: Install full package from the public release with the new updater
+          sparse-checkout: |
+            .github/ci
+            .github/gpt-portable
+      - name: Check both live package choices and upgrade the archived installation to Latest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./.github/ci/Test-ArchivedUpdater.ps1 -Version '0.2.8.261226' -ManifestHash '26df8dd072bc1d51bed3fa307a479a184ec2a0cdc9a92486e418d9e7aad1c436'
+      - name: Replay the full installation using the published archive tag
         shell: powershell
         run: ./.github/gpt-portable/Test-Live.ps1 -Mode Full
-      - name: Fetch the original pre-repair 0.2.8 launcher and updater
-        if: startsWith(github.event.head_commit.message, 'test(portable) verify original 0.2.8')
-        uses: actions/download-artifact@v8
-        with:
-          github-token: ${{ github.token }}
-          run-id: 51929894162
-          name: GPTRefrash-0.2.8.261226-native
-          path: ${{ runner.temp }}/original-portable
-      - name: Verify a same-version repair of the original 0.2.8 installation from the public endpoints
-        if: startsWith(github.event.head_commit.message, 'test(portable) verify original 0.2.8')
-        shell: powershell
-        run: ./.github/gpt-portable/repair/Test-SameVersion.ps1 -Original "$env:RUNNER_TEMP/original-portable"
       - name: Confirm first-launch game selection and saved startup options on a clean machine
         shell: powershell
         run: ./.github/gpt-portable/Test-AdministratorUI.ps1 -Mode Full
       - name: Exercise standalone FPS and the separate master switch on a clean machine
         shell: powershell
         run: ./.github/gpt-portable/Test-FrameRateUI.ps1 -Mode Full
-      - name: Use the 0.2.7 updater to upgrade the previous portable installation
+      - name: Use the 0.2.7 updater to replay the archived incremental installation
         shell: powershell
         run: ./.github/gpt-portable/Test-Live.ps1 -Mode Update
       - name: Check both installed frame rate inputs and overlay sliders

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/LocalSyncFixture.ps1"
 trap { Write-Output "::error::$($_.Exception.Message -replace '[\r\n]+', ' ')"; exit 1 }
-$repo = 'QGhappycc/Snap.Hutao.Remastered-GPTRefrash'
+$repo = $env:GITHUB_REPOSITORY
 $tag = 'v0.2.8.261226'
 $previous = '0.2.7.261226'
 $prefix = "https://github.com/$repo/releases/download/$tag"
@@ -58,12 +58,26 @@ if ($Mode -eq 'Full') {
     New-LocalSyncFixture $work
 }
 $checkedBefore = Test-Path 'App/.local-components-checked'
-$selection = cmd.exe /d /c 'Update-Portable.cmd -CheckOnly -NonInteractive' | Out-String
+# Replay the tag response only for these historical installation/UI tests.
+# The separate live test runs the unmodified, SHA-256 pinned updater against Latest.
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY_ID -ne '1508607949') {
+    throw 'Expected the hosted GPTRefrash workflow'
+}
+$snapshot = Get-Content -LiteralPath "$env:RUNNER_TEMP/archived-release.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($snapshot.tag_name -cne $tag -or $snapshot.html_url -cne "https://github.com/$repo/releases/tag/$tag") {
+    throw 'Wrong archived release'
+}
+$source = [IO.File]::ReadAllText((Resolve-Path 'Update-Portable.cmd').Path)
+$request = 'Invoke-RestMethod -Uri $ApiLatestUrl -Headers $headers -TimeoutSec 20 -MaximumRedirection 0'
+if (!$source.Contains($request)) { throw 'Missing updater API lookup' }
+$readTag = 'Get-Content -LiteralPath "$env:RUNNER_TEMP/archived-release.json" -Raw -Encoding UTF8 | ConvertFrom-Json'
+[IO.File]::WriteAllText("$work/Replay-Tag.cmd", $source.Replace($request, $readTag), [Text.UTF8Encoding]::new($false))
+$selection = cmd.exe /d /c 'Replay-Tag.cmd -CheckOnly -NonInteractive' | Out-String
 $expected = "$prefix/Snap.Hutao.Remastered-0.2.8.261226-Portable-$Mode-win-x64.zip"
 if ($LASTEXITCODE -or !$selection.Contains($expected)) { throw "Expected $Mode from $tag. $selection" }
 Write-Output "::notice::Selected $expected"
 if ((Test-Path 'App/.local-components-checked') -ne $checkedBefore) { throw 'A read-only update check must not migrate files' }
-$install = cmd.exe /d /c 'Update-Portable.cmd -NonInteractive -NoLaunch' | Out-String
+$install = cmd.exe /d /c 'Replay-Tag.cmd -NonInteractive -NoLaunch' | Out-String
 if ($LASTEXITCODE -or !(Test-Path 'App/Snap.Hutao.Remastered.exe')) {
     throw "Installation failed. $(($install -split '[\r\n]+' | Select-Object -Last 10) -join ' ')"
 }
@@ -97,6 +111,7 @@ if ($Mode -eq 'Update') {
     }
     Write-Output '::notice::Confirmed user data, local directory, image and metadata markers after 0.2.7 upgrade'
 }
-$result = cmd.exe /d /c 'Update-Portable.cmd -CheckOnly -NonInteractive' | Out-String
-if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Current version check failed' }
-Write-Output "::notice::$Mode verified the application, launcher, script, standalone component, offline resources and current version"
+$result = cmd.exe /d /c 'Replay-Tag.cmd -CheckOnly -NonInteractive' | Out-String
+if ($LASTEXITCODE -or $result.Contains('.zip') -or !$result.Contains($tag)) { throw 'Archive version check failed' }
+Remove-Item -LiteralPath "$work/Replay-Tag.cmd"
+Write-Output "::notice::$Mode verified the application, launcher, script, standalone component, offline resources and archived version"
