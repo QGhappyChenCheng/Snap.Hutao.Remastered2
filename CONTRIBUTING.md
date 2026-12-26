@@ -19,7 +19,7 @@ Choose the relevant form where available. Give the version in the title bar, Win
 
 ### Propose changes
 
-The original contribution guide directed code changes to `dev` and its PR form mentioned `develop`. Neither branch is currently present in this fork. Verify the destination before you submit. Here, `main` preserves the archived application source and hosts the public documentation. Portable changes are maintained on versioned `release/` branches. Link the relevant discussion and include test results. GitHub [closing keywords](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests) can close linked issues when the work reaches the default branch.
+Target `main` for the public source archive, documentation and shared workflow changes. Portable changes belong on the corresponding `release/<version>` branch. The upstream `dev` and `develop` branches are absent here. Link the relevant discussion and include test results. GitHub [closing keywords](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests) can close linked issues when the work reaches the default branch.
 
 ### Test a branch with Canary
 
@@ -28,6 +28,16 @@ Open [Canary in GitHub Actions](https://github.com/QGhappycc/Snap.Hutao.Remaster
 - Source and build changes on `main` and development branches trigger Canary automatically. Documentation changes alone skip it. Pushes to `release`, `release/**`, `build`, `build/**`, `dev` and `dependabot/**` have separate rules and skip Canary. Start new branches from an updated branch tip so they inherit these filters.
 - The run summary identifies the commit, MSIX version and SHA-256. The x64 Native AOT MSIX and debug symbols are available under **Artifacts** for seven days. The default MSIX is unsigned and intended for inspection. CI test signing requires a manual run on `main` with the test certificate and password configured.
 - Canary leaves GitHub Releases, tags and the portable update feed unchanged. For a ready-to-use Windows build, choose the [latest portable release](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest).
+
+### Alpha tests and portable release checks
+
+[Alpha](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/actions/workflows/alpha.yml) runs Debug and Release tests on Windows for source or build changes pushed to `main` and pull requests targeting `main`. The test reports stay in Actions for seven days. Alpha and Canary exclude the retired upstream download probe `RedirectionHeaderTest`. Dependabot uses the default branch for NuGet and GitHub Actions updates.
+
+To inspect an Alpha MSIX, select **Run workflow** on `main`. The package builds after both test jobs pass. It is unsigned by default. Optional signing uses the CI test certificate. All outputs stay in Actions. Portable versions follow `0.2.x.YYMMDD` and keep their own release process.
+
+The `build/` branches for the 2.1.0 EXE and offline variant produce test artifacts. The mirror branch for 0.1.3 and the 0.2.4–0.2.8 release branches check archived hashes and test an upgrade to the current stable release. The 0.2.5–0.2.8 installation and UI tests also replay their original tag using a temporary copy of the updater. The live upgrade uses the unmodified published script.
+
+The two MirrorChyan jobs require the upstream owner and target the original installer and MSIX channels. GitHub marks them as **Skipped** on GPTRefrash releases. Check the versioned Windows run to verify a portable release.
 
 ### Rebuild the original documentation site
 
@@ -54,7 +64,7 @@ To add a language, [ask the documentation team](https://github.com/SnapHutaoRema
 
 ### 提交改动
 
-原贡献指南要求代码合入 `dev`，旧 PR 模板则写作 `develop`。本分支当前不存在这两个分支，提交前请核实目标。`main` 保留归档程序源码并承载公开文档，便携版修改在带版本号的 `release/` 分支维护。请附上相关讨论和验证结果。变更合入默认分支时，GitHub 可以根据[关联关键词](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests)自动关闭对应的议题。
+公开归档源码、文档和通用工作流的改动请提交到 `main`。便携版的改动在对应的 `release/<版本号>` 分支维护。本仓库没有上游的 `dev` 和 `develop` 分支。请附上相关讨论和验证结果。变更合入默认分支时，GitHub 可以根据[关联关键词](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests)自动关闭对应的议题。
 
 ### 用 Canary 测试分支
 
@@ -63,6 +73,16 @@ To add a language, [ask the documentation team](https://github.com/SnapHutaoRema
 - `main` 和开发分支的源码或构建配置变更可自动触发 Canary。只改文档会跳过。向 `release`、`release/**`、`build`、`build/**`、`dev` 或 `dependabot/**` 推送时会跳过 Canary。新建分支时请从已更新的分支最新提交切出，以继承这些过滤规则。
 - 运行摘要列出提交、MSIX 版本和 SHA-256。x64 Native AOT 测试包与调试符号分别存放在 **Artifacts** 中，保留七天。默认 MSIX 未签名，仅供检查。如需 CI 测试签名，须在 `main` 手动触发并预先配置测试证书和密码。
 - Canary 保持 GitHub Releases、标签及便携版更新源不变。需要可直接使用的 Windows 程序时，请下载[最新正式便携版](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/releases/latest)。
+
+### Alpha 测试与便携版验证
+
+向 `main` 推送源码或构建配置变更、提交以 `main` 为目标且包含这些变更的拉取请求时，[Alpha](https://github.com/QGhappycc/Snap.Hutao.Remastered-GPTRefrash/actions/workflows/alpha.yml) 会在 Windows 上分别执行 Debug 和 Release 测试。测试报告在 Actions 中保留七天。Alpha 和 Canary 都跳过访问已停用上游下载服务的 `RedirectionHeaderTest`。Dependabot 在默认分支检查 NuGet 和 GitHub Actions 依赖更新。
+
+需要检查 Alpha MSIX 时，请在 `main` 上选择 **Run workflow**。两组测试通过后才会打包。默认不签名，也可以选择使用 CI 测试证书签名。所有产物仅保存在 Actions。正式便携版保持独立发布流程，版本号继续采用 `0.2.x.年月日`。
+
+`build/` 下的 2.1.0 单文件 EXE 和离线构建分支仅生成测试产物。0.1.3 镜像分支与 0.2.4 至 0.2.8 发布分支会核对历史文件哈希，并用已发布的原始更新脚本实际升级到最新正式版。0.2.5 至 0.2.8 的安装与界面测试另用临时脚本副本读取对应标签的发布信息，还原当时的安装过程。
+
+两个 MirrorChyan 任务只允许上游组织运行，面向原项目的安装程序和 MSIX 渠道。GPTRefrash 发版时它们会显示为 **Skipped**。要确认便携版是否验证通过，请查看对应版本分支的 Windows 运行记录。
 
 ### 在本机运行原文档站
 

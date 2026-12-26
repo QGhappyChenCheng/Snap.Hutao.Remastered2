@@ -77,11 +77,11 @@ dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx --filter "Fully
   F5/MSIX deploy and the MSIX packaging optimization path do not run crossgen. Every Cake
   publish path passes `/p:PublishReadyToRun=true` explicitly (or `false` for Native AOT);
   pass the same property to a local build when `bin` must contain R2R images.
-- **Release distribution** — Publish keeps the established Windows package Name and a
-  matching signing Publisher. Publish and Alpha publish one App Installer feed per channel
-  to R2. Canary builds CI artifacts. Publish also produces the signed legacy Setup EXE,
-  optional image-cache Setup and standalone MSIX. See [release distribution](https://snaphutaorp.org/en/development/maintainers/appinstaller-release)
-  for update and retention rules.
+- **Release distribution** — GPTRefrash distributes portable ZIPs through GitHub Releases.
+  Alpha and Canary keep their MSIX packages and symbols in Actions. The inherited manual
+  Publish workflow has its own Windows package identity, signing certificate and R2 feed.
+  It can produce a signed legacy Setup EXE, optional image-cache Setup and standalone MSIX.
+  See the [contribution guide](CONTRIBUTING.md) for branch and artifact selection.
   Private runtime packages explicitly set `Publish=true`: the SDK excludes `PrivateAssets=all`
   references from publish by default. Publishing also validates the Native, HPatch, Yae and
   deployment payloads before either Cake packager can consume the output.
@@ -712,6 +712,12 @@ the build fails with `CS9275`); write a normal constructor in that case.
   Run it manually on a branch for an unsigned x64 Native AOT MSIX and separate symbols.
   Only a manual run on `main` can request CI test signing. Artifacts stay in Actions for seven
   days. The portable release and upstream publishing workflows have separate entry points.
+- **Alpha** — Windows Debug and Release tests run for applicable pushes and pull requests
+  targeting `main`. Packaging requires a manual run on `main` and defaults to unsigned.
+  `--unsignedAlpha=true` applies only to Alpha. Keep R2, MirrorChyan and Sentry out of this job.
+- **Archived portable checks** — job guards use the repository ID. Resolve download paths
+  from the current repository context. Validate the original archive separately from a live
+  upgrade to Latest. Only the installation replay uses a temporary copy with tagged metadata.
 - **Ignore build output** — `bin/`, `obj/`, `TestResults/` and the stray
   `src/Snap.Hutao.Remastered/{Snap.Hutao.Plugin.SDK,TestPlugin}/{bin,obj}` directories are
   artifacts, not sources.

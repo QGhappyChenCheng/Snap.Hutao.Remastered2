@@ -56,7 +56,7 @@ Search shortcuts: Package.appxmanifest for capabilities or identity, .editorconf
 ## Branching and PR policy (follow strictly)
 
 - Check the destination in the [contribution guide](../CONTRIBUTING.md). GPTRefrash keeps the public archive and docs on `main` and maintains portable changes on versioned `release/` branches.
-- Canary builds the exact public source commit for eligible pushes and manual runs. Release, build, Dependabot and legacy `dev` pushes skip Canary. The inherited Alpha workflow still targets `dev`, which is absent from this fork.
+- Canary builds the exact public source commit for eligible pushes and manual runs. Release, build, Dependabot and legacy `dev` pushes skip Canary. Alpha runs Debug and Release tests for source and build changes on `main` and pull requests into `main`. Dependabot uses the default branch.
 - Link issues with closing keywords in PR descriptions when appropriate, for example `Fixes #123`.
 
 ---
@@ -96,7 +96,7 @@ Use this order on a clean clone. Local build is recommended for rapid feedback b
 
 4) Package when needed
    - Use Visual Studio Publish or Package for MSIX.
-   - Canary artifacts are unsigned by default. Use GitHub Releases for the Windows portable application.
+   - Alpha and Canary packages are unsigned by default. Use GitHub Releases for the Windows portable application.
 
 5) Tests
    dotnet test src/Snap.Hutao.Remastered/Snap.Hutao.Remastered.slnx
@@ -148,7 +148,8 @@ Common validation before opening a PR:
 
 ## CI interaction (what the agent should expect)
 
-- Pushes to feature branches trigger build checks; some branches produce Alpha artifacts.
+- A manual Alpha run on `main` builds the x64 MSIX after the tests pass. Optional signing uses only the CI test certificate. Keep build outputs in Actions.
+- Historical portable branches verify the pinned archive and use the published updater to upgrade to Latest. Respect the separate portable release workflow and upstream-only publishing guards.
 - Build and packaging validation is performed by GitHub Actions and is the source of truth.
 - If CI fails on analyzers or formatting, align code with the repository’s rules rather than suppressing diagnostics.
 - Keep local steps minimal and deterministic; rely on CI for signing and distribution.
