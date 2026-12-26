@@ -2,6 +2,9 @@
 
 var target = Argument("target", "Build");
 var configuration = Argument("configuration", "Release");
+var unsignedCanary = GitHubActions.IsRunningOnGitHubActions
+    && GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Canary"
+    && Argument("unsignedCanary", false);
 
 // Pre-define
 
@@ -70,10 +73,13 @@ if (GitHubActions.IsRunningOnGitHubActions)
             throw new Exception("Unsupported workflow.");
         }
 
-        var certificateBase64 = HasEnvironmentVariable("CERTIFICATE") ? EnvironmentVariable("CERTIFICATE") : throw new Exception("Cannot find CERTIFICATE");
-        pw = HasEnvironmentVariable("PW") ? EnvironmentVariable("PW") : throw new Exception("Cannot find PW");
-        pfxPath = System.IO.Path.Combine(repoDir, "temp.pfx");
-        System.IO.File.WriteAllBytes(pfxPath, System.Convert.FromBase64String(certificateBase64));
+        if (!unsignedCanary)
+        {
+            var certificateBase64 = HasEnvironmentVariable("CERTIFICATE") ? EnvironmentVariable("CERTIFICATE") : throw new Exception("Cannot find CERTIFICATE");
+            pw = HasEnvironmentVariable("PW") ? EnvironmentVariable("PW") : throw new Exception("Cannot find PW");
+            pfxPath = System.IO.Path.Combine(repoDir, "temp.pfx");
+            System.IO.File.WriteAllBytes(pfxPath, System.Convert.FromBase64String(certificateBase64));
+        }
 
         Information($"Version: {version}");
     }
@@ -260,6 +266,7 @@ Task("Remove unused files")
 });
 
 Task("Inner Sign")
+    .WithCriteria(!unsignedCanary)
     .IsDependentOn("Build binary package")
     .Does(() =>
 {
@@ -354,6 +361,7 @@ Task("Build MSIX")
 });
 
 Task("Sign")
+    .WithCriteria(!unsignedCanary)
     .IsDependentOn("Build MSIX")
     .Does(() =>
 {
@@ -407,10 +415,10 @@ Task("Sign")
 
 // The CI-signed Alpha MSIX continues to be published as an unchanged artifact.
 // Only the App Installer variant is repacked with an embedded channel descriptor.
-// Canary can opt in later, but remains disabled by default.
+// Only a signed Canary can opt into AppPackages.
 Task("Build AppPackages")
     .IsDependentOn("Sign")
-    .WithCriteria(GitHubActions.IsRunningOnGitHubActions
+    .WithCriteria(!unsignedCanary && GitHubActions.IsRunningOnGitHubActions
         && !GitHubActions.Environment.PullRequest.IsPullRequest
         && (GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Alpha"
             || (GitHubActions.Environment.Workflow.Workflow == "Snap Hutao Remastered Canary"
