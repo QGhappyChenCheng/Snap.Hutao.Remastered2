@@ -1,86 +1,27 @@
-name: Package 0.2.6.261226 for GPTRefrash
+name: Validate GPTRefrash 0.2.6.261226 public Windows installs
 on:
   push:
     branches: [release/0.2.6.261226]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  package:
-    if: github.repository == 'QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash'
+  check:
     runs-on: windows-latest
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: .github/gpt-portable
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '11'
-      - name: Receive encrypted, short-lived download links
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python build.py receive
-      - name: Prepare verified source snapshot
-        run: python build.py prepare
-      - name: Release tests and view model bindings
-        run: python build.py tests
-      - name: Verify updater integrity checks and data retention offline
-        run: ./Test-PortableUpdate.ps1
-      - name: Restore Cake
-        run: python build.py tools
-      - name: Publish Native AOT x64 application
-        run: python build.py native
-      - name: Check XAML and unpackaged runtime
-        run: python build.py validate
-      - name: Publish portable launcher
-        run: python build.py launcher_files
-      - name: Keep verified binary output available for packaging retries
-        uses: actions/upload-artifact@v7
-        with:
-          name: GPTRefrash-0.2.6.261226-native
-          path: .github/gpt-portable/package/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Package and verify both archives with pinned offline resources
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python build.py pack
-      - name: Test updater in Windows PowerShell 5.1
-        run: |
-          Push-Location package
-          $result = cmd.exe /c Update-Portable.cmd -CheckOnly -NonInteractive | Out-String
-          if ($LASTEXITCODE -or !$result.Contains('QGhappyChenCheng/Snap.Hutao.Remastered-GPTRefrash') -or !$result.Contains('0.2.6.261226')) { throw 'Current version or repository mismatch' }
-          Pop-Location
-      - name: Verify launcher, first-run component recovery and isolated profile
-        run: |
-          trap { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
-          . ./LocalSyncFixture.ps1
-          $root = (Resolve-Path package).Path
-          New-LocalSyncFixture $root
-          $p = Start-Process "$root/Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
-          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw 'Launcher failed' }
-          for ($i = 0; $i -lt 60; $i++) {
-            Start-Sleep 1
-            $windows = @(Get-Process -Name Snap.Hutao.Remastered -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$root\App\Snap.Hutao.Remastered.exe" -and $_.MainWindowHandle -ne 0 -and $_.Responding })
-            if ($windows.Count -gt 0 -and (Test-Path "$root/Snap.Hutao.Data")) { break }
-          }
-          if ($i -eq 60) { throw 'No responsive application window with isolated profile' }
-          Start-Sleep 5
-          Confirm-LocalSyncFixture $root
-          Write-Output '::notice::First-run local recovery succeeded with inert fixtures and a pinned updater'
-          $window = $windows[0]
-          $window.Refresh()
-          if ($window.HasExited -or !$window.Responding -or $window.MainWindowHandle -eq 0) { throw 'Application did not stay responsive' }
-          if (!$window.MainWindowTitle.Contains('0.2.6.261226')) { throw "Wrong application version $($window.MainWindowTitle)" }
-          Write-Output "::notice::Window $($window.MainWindowTitle) responsive with isolated profile"
-          $null = $window.CloseMainWindow()
-          if (!$window.WaitForExit(8000)) { $window.Kill() }
-      - name: Attach four verified assets to the draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python build.py upload
-
+          sparse-checkout: .github/gpt-portable
+      - name: Install full package from the public release with the new updater
+        shell: powershell
+        run: ./.github/gpt-portable/Test-Live.ps1 -Mode Full
+      - name: Use the 0.2.5 updater to upgrade the previous portable installation
+        shell: powershell
+        run: ./.github/gpt-portable/Test-Live.ps1 -Mode Update
+      - name: Check both installed frame rate inputs and overlay sliders
+        shell: pwsh
+        run: python ./.github/gpt-portable/Check-PackagedUI.py "$env:RUNNER_TEMP/Hutao Update/App/resources.pri"
+      - name: Check the updated application and frame rate controls
+        shell: powershell
+        run: ./.github/gpt-portable/Test-FrameRateUI.ps1
