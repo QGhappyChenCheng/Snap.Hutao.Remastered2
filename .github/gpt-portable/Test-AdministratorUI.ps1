@@ -14,6 +14,30 @@ if (![WindowsPrincipal]::new([WindowsIdentity]::GetCurrent()).IsInRole([WindowsB
     throw 'This test requires an already elevated Windows runner.'
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+
+public static class PortablePickerWindow {
+    [DllImport("user32.dll")] private static extern IntPtr GetLastActivePopup(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int max);
+    public static IntPtr Find(IntPtr owner, uint expectedId) {
+        foreach (IntPtr handle in new [] { GetLastActivePopup(owner), GetWindow(owner, 6) }) {
+            if (handle == IntPtr.Zero || handle == owner) continue;
+            uint pid;
+            GetWindowThreadProcessId(handle, out pid);
+            if (pid != expectedId) continue;
+            var cls = new StringBuilder(80);
+            GetClassName(handle, cls, cls.Capacity);
+            if (cls.ToString() == "#32770") return handle;
+        }
+        return IntPtr.Zero;
+    }
+}
+'@
 $root = Join-Path $env:RUNNER_TEMP "Hutao $Mode"
 $profileRoot = Join-Path $root 'Snap.Hutao.Data'
 $exe = Join-Path $root 'App\Snap.Hutao.Remastered.exe'
@@ -134,7 +158,7 @@ function Choose-GamePath($Screen, $App) {
                 if ($node.Current.Name -in 'Game Path','游戏路径','遊戲路徑') {
                     $card = $node
                     for ($k=0; $k -lt 4 -and $card; $k++) {
-                        if ($card.Current.IsInvokePatternAvailable -or $card.GetCurrentPropertyValue([AutomationElement]::IsInvokePatternAvailableProperty)) {
+                        if ($card.GetCurrentPropertyValue([AutomationElement]::IsInvokePatternAvailableProperty)) {
                             $picker = $card
                             break
                         }
@@ -153,28 +177,28 @@ function Choose-GamePath($Screen, $App) {
         }
         throw "Game path picker not available. $(($details | Select-Object -First 12) -join ' / ')"
     }
+    Write-Output "::notice::$Mode ready to open the file dialog from $($picker.Current.ClassName) $($picker.Current.Name)"
     $invoke = $picker.GetCurrentPattern([InvokePattern]::Pattern)
     # Dispatch from a separate runspace, because a modal file picker may block Invoke().
     $worker = [powershell]::Create()
     $null = $worker.AddScript('param($item) $item.Invoke()').AddArgument($invoke)
     $pending = $worker.BeginInvoke()
     try {
-        $filter = [PropertyCondition]::new([AutomationElement]::ProcessIdProperty, [int]$App.Id)
         $dialog = $null
-        for ($n=0; $n -lt 24; $n++) {
-            $owned = [AutomationElement]::RootElement.FindAll([TreeScope]::Children, $filter)
-            foreach ($w in $owned) {
-                if ($w.Current.ClassName -eq '#32770') { $dialog=$w; break }
+        $owner = [IntPtr]$Screen.Current.NativeWindowHandle
+        for ($n=0; $n -lt 35; $n++) {
+            $handle = [PortablePickerWindow]::Find($owner, $App.Id)
+            if ($handle -ne [IntPtr]::Zero) {
+                $dialog = [AutomationElement]::FromHandle($handle)
+                break
             }
-            if (!$dialog) {
-                $dialog = $Screen.FindFirst([TreeScope]::Descendants, [PropertyCondition]::new([AutomationElement]::ClassNameProperty, '#32770'))
-            }
-            if ($dialog) { break }
+            if ($App.HasExited) { throw 'Portable app closed while opening file dialog' }
             if ($worker.HadErrors) { throw $worker.Streams.Error[0] }
             Start-Sleep -Milliseconds 500
         }
         if (!$dialog -or $dialog.Current.ProcessId -ne $App.Id) { throw 'File dialog did not open in the portable process' }
         Start-Sleep 1
+        Write-Output "::notice::$Mode opened the native picker in the portable process"
         $value = $null
         $details = @()
         foreach ($node in (Get-ScreenItems $dialog)) {
