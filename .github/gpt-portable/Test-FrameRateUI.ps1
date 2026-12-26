@@ -27,87 +27,44 @@ function Show-ControlSummary($Screen) {
     Write-Host "::notice::Controls $report, peers $($nav -join ' / ')"
 }
 
-function Select-SettingsItem($Parent, [string[]]$Names, [string]$ClassPattern, [switch]$Keyboard) {
-    for ($attempt = 0; $attempt -lt 8; $attempt++) {
-        foreach ($label in $Names) {
-            $condition = [PropertyCondition]::new([AutomationElement]::NameProperty, $label)
-            $matchesFound = $Parent.FindAll([TreeScope]::Descendants, $condition)
-            foreach ($entry in $matchesFound) {
-                $item = $entry
-                for ($level = 0; $level -lt 4 -and $null -ne $item; $level++) {
-                    $own = $item.Current.ProcessId -eq $Parent.Current.ProcessId
-                    if ($own -and $item.Current.ClassName -match $ClassPattern -and $item.Current.IsEnabled) {
-                        $action = $null
-                        if ($Keyboard) {
-                            # Selecting an item can change its highlight without
-                            # firing ItemInvoked. Confirm focus before Enter.
-                            try {
-                                $item.SetFocus()
-                                Start-Sleep -Milliseconds 300
-                                $focus = [AutomationElement]::FocusedElement
-                                if ($focus -and $focus.Current.ProcessId -eq $Parent.Current.ProcessId -and
-                                        $focus.Current.Name -eq $label -and $focus.Current.ClassName -match $ClassPattern) {
-                                    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-                                    Write-Host "::notice::Activated settings item $label via keyboard"
-                                    return $true
-                                }
-                            } catch { Write-Host '::notice::No keyboard focus on this desktop' }
-                        }
-                        if ($item.TryGetCurrentPattern([InvokePattern]::Pattern, [ref]$action)) {
-                            $action.Invoke()
-                            Write-Host "::notice::Invoked settings item $label"
-                            return $true
-                        }
-                        if ($item.TryGetCurrentPattern([SelectionItemPattern]::Pattern, [ref]$action)) {
-                            $action.Select()
-                            Write-Host "::notice::Selected settings item $label"
-                            return $true
-                        }
-                    }
-                    $item = [TreeWalker]::ControlViewWalker.GetParent($item)
-                }
-            }
-        }
-        Start-Sleep -Seconds 1
-    }
-    return $false
-}
-
 function Get-FrameRateControls($Handle) {
-    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $screen = [AutomationElement]::FromHandle($Handle)
-    $navigation = @('Game Launcher', '启动游戏', '啟動遊戲')
     $tabs = @('Injection Options','注入选项','注入選項')
-    if (!(Select-SettingsItem $screen $navigation 'NavigationViewItem' -Keyboard)) {
-        Show-ControlSummary $screen
-        Write-Host '::notice::Game Launcher navigation item is not accessible'
+    $tab = $null
+    for ($attempt=0; $attempt -lt 40 -and !$tab; $attempt++) {
+        $peers = $screen.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition)
+        foreach ($item in $peers) {
+            try {
+                if ($item.Current.ClassName -notmatch 'Pivot|TabItem' -and $item.Current.ControlType -ne [ControlType]::TabItem) { continue }
+                if ($item.Current.Name -in $tabs) { $tab=$item; break }
+            } catch {}
+        }
+        if (!$tab) { Start-Sleep 1 }
+    }
+    Show-ControlSummary $screen
+    if (!$tab) {
+        Write-Host '::notice::No settings tab found for the empty test profile'
         return
     }
-    Start-Sleep -Seconds 3
-    Show-ControlSummary $screen
-    $selected = Select-SettingsItem $screen $tabs 'Pivot.*Item|TabItem|PivotHeader'
-    if (!$selected) {
-        $null = Select-SettingsItem $screen $navigation 'NavigationViewItem' -Keyboard
-        Start-Sleep -Seconds 3
-        Show-ControlSummary $screen
-        $selected = Select-SettingsItem $screen $tabs 'Pivot.*Item|TabItem|PivotHeader' -Keyboard
-        if (!$selected) {
-            $tabItems = $screen.FindAll([TreeScope]::Descendants, [PropertyCondition]::new([AutomationElement]::ControlTypeProperty, [ControlType]::TabItem))
-            foreach ($tab in $tabItems) {
-                if ($tab.Current.Name -notin $tabs) { continue }
-                $action = $null
-                if ($tab.TryGetCurrentPattern([SelectionItemPattern]::Pattern, [ref]$action)) {
-                    $action.Select()
-                    $selected = $true
-                    break
-                }
-            }
-        }
+    $action = $null
+    if ($tab.TryGetCurrentPattern([SelectionItemPattern]::Pattern, [ref]$action)) {
+        $action.Select()
+        Write-Host '::notice::Selected the launch options tab'
+    } elseif ($tab.TryGetCurrentPattern([InvokePattern]::Pattern, [ref]$action)) {
+        $action.Invoke()
+        Write-Host '::notice::Opened the launch options tab'
     }
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 4
     Show-ControlSummary $screen
     $peers = $screen.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition)
     foreach ($box in $peers) {
+        if ($box.Current.ClassName -match 'ToggleSwitch' -and $box.Current.AutomationId -in 'TargetFpsToggleSwitch','DisablePlayerPerspectiveToggleSwitch') {
+            $toggle = $null
+            if ($box.TryGetCurrentPattern([TogglePattern]::Pattern, [ref]$toggle)) {
+                Write-Host "::notice::Toggle $($box.Current.AutomationId) state=$($toggle.Current.ToggleState)"
+            }
+        }
         if ($box.Current.ClassName -notmatch 'NumberBox' -and $box.Current.ControlType -ne [ControlType]::Spinner) { continue }
         $pattern = $null
         if ($box.TryGetCurrentPattern([RangeValuePattern]::Pattern, [ref]$pattern)) {
@@ -118,7 +75,10 @@ function Get-FrameRateControls($Handle) {
     }
 }
 
-$launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList '--skip-update-check' -PassThru -WorkingDirectory $root
+# Activation opens the settings page. This non-numeric fixture UID cannot
+# match a game account, so the empty profile returns before starting any game.
+if (!$env:GITHUB_ACTIONS -or !$env:RUNNER_TEMP -or !(Test-Path "$root\Snap.Hutao.Data\marker.txt")) { throw 'Requires a hosted test worker' }
+$launcher = Start-Process "$root\Snap.Hutao.Portable.exe" -ArgumentList @('--skip-update-check','hutao://launch?uid=ui-check-no-account') -PassThru -WorkingDirectory $root
 if (!$launcher.WaitForExit(60000) -or $launcher.ExitCode -ne 0) { throw 'Launcher failed' }
 for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep 1
